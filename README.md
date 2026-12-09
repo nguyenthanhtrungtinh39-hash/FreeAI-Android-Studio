@@ -24,9 +24,9 @@ Model có thể chiếm hàng trăm MB đến vài GB. Hãy kiểm tra dung lư�
 
 ## Agent team và giới hạn hiện tại
 
-Các vai trò được thiết kế: Planner, UI Designer, Android Developer, Reviewer, Bug Fixer và Build Agent. Chat đã gọi model GGUF local. Màn hình Agents có nút chạy pipeline tuần tự sáu vai trò trên cùng model local; đây không phải sáu model độc lập. Pipeline tạo báo cáo phân tích/đề xuất, chưa tự đọc toàn bộ repository, ghi patch nhiều file, chạy lệnh build hoặc sửa lỗi tự động.
+Các vai trò được thiết kế: Planner, UI Designer, Android Developer, Reviewer, Bug Fixer và Build Agent. Chat đã gọi model GGUF local. Màn hình Agents có nút chạy pipeline tuần tự sáu vai trò trên cùng model local; đây không phải sáu model độc lập. Workspace có thể nhập ZIP dự án, liệt kê/đọc tệp văn bản và yêu cầu AI đề xuất sửa một tệp; người dùng phải xem trước và xác nhận lưu, bản gốc được sao lưu. Chưa có áp dụng patch nhiều file tự động, chạy lệnh build trực tiếp trong app hoặc tự sửa lỗi theo log.
 
-Tệp đính kèm ở Chat hiện mới hiển thị tên tệp; chưa được đưa nội dung vào ngữ cảnh model. GitHub workspace và thao tác file trực tiếp vẫn đang phát triển. Không được hiểu danh sách Agent là các model độc lập hoặc là tính năng đã hoàn tất.
+Tệp đính kèm trong Chat hiện mới hiển thị tên tệp; chưa được đưa nội dung vào ngữ cảnh model. Workspace hiện là vùng riêng trong ứng dụng, chưa đồng bộ GitHub. Không được hiểu danh sách Agent là các model độc lập hoặc là tính năng coding tự động hoàn chỉnh.
 
 ## Quyền riêng tư và mạng
 
