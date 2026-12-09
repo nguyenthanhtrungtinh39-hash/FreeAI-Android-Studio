@@ -8,7 +8,7 @@ import static org.junit.Assert.*;
 
 /** Regression tests for the model-independent orchestration contract. */
 public class AgentOrchestratorTest {
-    private static final class FakeProvider implements ModelProvider {
+    private static class FakeProvider implements ModelProvider {
         final List<String> prompts = new ArrayList<>();
         boolean failOnSecond;
         @Override public String getId() { return "fake-test"; }
