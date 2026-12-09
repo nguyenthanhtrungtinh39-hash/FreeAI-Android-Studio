@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
 
     private void copyPrompt() {
         ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        clipboard.setPrimaryClip(ClipData.newPlainText("FreeAI Agent Task", promptForStage()));
+        clipboard.setPrimaryClip(ClipData.newPlainText("PyzAgent Agent Task", promptForStage()));
         toast("Đã sao chép nhiệm vụ. Đang mở " + models[modelSpinner.getSelectedItemPosition()] + "…");
     }
 
@@ -242,7 +242,7 @@ public class MainActivity extends Activity {
         logo.setBackground(shape(Color.rgb(20, 47, 57), 14, Color.rgb(40, 105, 112)));
         top.addView(logo, new LinearLayout.LayoutParams(dp(48), dp(48)));
         LinearLayout brand = vertical();
-        TextView name = label("FREEAI", 17, white, true);
+        TextView name = label("PYZAGENT", 17, white, true);
         name.setLetterSpacing(0.16f);
         brand.addView(name);
         brand.addView(label("AGENT STUDIO  /  LOCAL FIRST", 9, muted, true));
@@ -379,7 +379,7 @@ public class MainActivity extends Activity {
 
         LinearLayout footer = vertical();
         footer.setGravity(Gravity.CENTER);
-        footer.addView(label("FREEAI  •  BUILT FOR CREATORS", 9, muted, true));
+        footer.addView(label("PYZAGENT  •  BUILT FOR CREATORS", 9, muted, true));
         gap(footer, 5);
         footer.addView(label("Think locally. Build boldly.", 12, cyan, true));
         root.addView(footer);
