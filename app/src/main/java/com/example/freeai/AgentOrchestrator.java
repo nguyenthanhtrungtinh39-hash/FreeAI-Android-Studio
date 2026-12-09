@@ -23,7 +23,6 @@ public final class AgentOrchestrator {
     public static final class RunResult {
         private final String runId;
         private final List<AgentOutput> outputs;
-
         RunResult(String runId, List<AgentOutput> outputs) {
             this.runId = runId;
             this.outputs = Collections.unmodifiableList(new ArrayList<>(outputs));
@@ -59,8 +58,7 @@ public final class AgentOrchestrator {
             throw new IllegalArgumentException("Agent pipeline is empty");
         }
 
-        // Snapshot and validate before doing any model work. This prevents a
-        // caller mutating the list mid-run or a null-only pipeline succeeding.
+        // Snapshot and validate before model work starts.
         List<AgentRole> roles = new ArrayList<>(pipeline);
         for (AgentRole role : roles) {
             if (role == null) {
@@ -82,13 +80,12 @@ public final class AgentOrchestrator {
 
             List<ChatTurn> context = new ArrayList<>();
             context.add(new ChatTurn(ChatTurn.Role.USER,
-                "YÊU CẦU GỐC CỦA NGƯỜI DÙNG:\\n" + projectBrief.trim()
-                + "\\n\\nĐẦU RA CÁC AGENT TRƯỚC:\\n" + renderOutputs(outputs)
-                + "\\n\\nHãy thực hiện đúng nhiệm vụ của vai trò hiện tại. Giữ nguyên yêu cầu gốc."));
+                "YÊU CẦU GỐC CỦA NGƯỜI DÙNG:\n" + projectBrief.trim()
+                + "\n\nĐẦU RA CÁC AGENT TRƯỚC:\n" + renderOutputs(outputs)
+                + "\n\nHãy thực hiện đúng nhiệm vụ của vai trò hiện tại. Giữ nguyên yêu cầu gốc."));
             try {
                 String answer = provider.generate(role.buildSystemPrompt(), context, cancellation);
-                // A model call may take a long time. Do not publish stale output
-                // or report success if cancellation arrived while it was running.
+                // Do not publish a stale response if cancellation arrived during inference.
                 if (isCancelled(cancellation)) {
                     throw new InterruptedException("Agent run cancelled");
                 }
@@ -121,8 +118,8 @@ public final class AgentOrchestrator {
         if (outputs.isEmpty()) return "(Chưa có đầu ra trước đó)";
         StringBuilder text = new StringBuilder();
         for (AgentOutput output : outputs) {
-            text.append("\\n--- ").append(output.role.getTitle()).append(" ---\\n")
-                .append(output.content).append("\\n");
+            text.append("\n--- ").append(output.role.getTitle()).append(" ---\n")
+                .append(output.content).append("\n");
         }
         return text.toString();
     }
