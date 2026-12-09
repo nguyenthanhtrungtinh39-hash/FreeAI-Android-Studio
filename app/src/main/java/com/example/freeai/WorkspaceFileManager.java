@@ -88,7 +88,7 @@ public final class WorkspaceFileManager {
         if (relativePath == null || relativePath.trim().isEmpty()) {
             throw new IllegalArgumentException("Path is empty");
         }
-        String normalized = relativePath.replace('\\\\', '/');
+        String normalized = relativePath.replace((char) 92, '/');
         if (normalized.startsWith("/") || normalized.matches("^[A-Za-z]:.*")) {
             throw new SecurityException("Absolute paths are not allowed");
         }
