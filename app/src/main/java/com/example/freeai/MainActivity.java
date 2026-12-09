@@ -126,13 +126,43 @@ public class MainActivity extends Activity {
         content.addView(text("Code mode phù hợp yêu cầu lập trình. Plan mode dùng để phân tích và chia nhỏ công việc trước khi sửa dự án.",11,MUTED,false));
     }
     void buildAgents(){
-        heading("Agent team","Các vai trò chuyên môn trong một quy trình coding.");
+        heading("Agent team","Sáu vai trò tuần tự, dùng chung model GGUF local.");
+        content.addView(text("Pipeline lấy yêu cầu gần nhất trong Chat, chạy từng vai trò bằng cùng một model trên điện thoại.",12,MUTED,false));space(content,10);
+        Button run=button("Chạy Agent Pipeline  ▶",true);
+        run.setOnClickListener(v->runAgentPipeline());content.addView(run);space(content,14);
         String[][] agents={{"◈","Planner","Phân tích yêu cầu, kiến trúc và chia task."},{"✧","UI Designer","Luồng màn hình, component và trải nghiệm."},{"⌘","Developer","Triển khai code và thay đổi nhiều file."},{"✓","Reviewer","Kiểm tra lỗi, bảo mật và chất lượng code."},{"⚡","Bug Fixer","Phân tích log và đề xuất bản sửa."},{"▣","Build Agent","Gradle, GitHub Actions và APK."}};
         for(String[] ag:agents){LinearLayout p=panel();LinearLayout r=row();r.addView(text(ag[0],22,ACCENT,true));
             LinearLayout c=col();c.addView(text(ag[1],15,FG,true));c.addView(text(ag[2],11,MUTED,false));
             LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(0,-2,1);q.leftMargin=dp(12);r.addView(c,q);r.addView(pill("ROLE",PURPLE));p.addView(r);content.addView(p);space(content,9);}
         TextView note=text("Đây là sáu vai trò chuyên môn dự kiến dùng chung model local. Pipeline tự động nhiều bước và thao tác sửa dự án chưa được nối vào giao diện.",11,MUTED,false);
         content.addView(note);
+    }
+    void runAgentPipeline(){
+        if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model GGUF trong Models trước");return;}
+        String brief=prefs.getString("last_user_request","");
+        if(brief.trim().isEmpty()){toast("Hãy gửi yêu cầu đầu tiên trong Chat");return;}
+        toast("Agent Pipeline đang chạy tuần tự trên máy…");
+        aiExecutor.execute(()->{
+            try{
+                AgentOrchestrator orchestrator=new AgentOrchestrator(new LocalModelProvider());
+                AgentOrchestrator.RunResult result=orchestrator.run(
+                    brief,Arrays.asList(AgentRole.values()),null,null
+                );
+                StringBuilder report=new StringBuilder();
+                report.append("\\n\\n=== PYZAGENT PIPELINE · ").append(result.getRunId()).append(" ===");
+                for(AgentOrchestrator.AgentOutput output:result.getOutputs()){
+                    report.append("\\n\\n### ").append(output.getRole().getTitle()).append("\\n")
+                          .append(output.getContent());
+                }
+                String history=prefs.getString("chat_history","");
+                String updated=history+report.toString();
+                if(updated.length()>18000)updated=updated.substring(updated.length()-18000);
+                prefs.edit().putString("chat_history",updated).apply();
+                runOnUiThread(()->{activeTab="Chat";toast("Agent Pipeline đã hoàn tất");showApp();});
+            }catch(Throwable e){
+                runOnUiThread(()->toast("Agent Pipeline lỗi: "+e.getMessage()));
+            }
+        });
     }
     void buildFiles(){
         heading("Workspace","Quản lý dự án và tệp đầu vào.");
@@ -217,7 +247,7 @@ public class MainActivity extends Activity {
         String history=prefs.getString("chat_history","");
         history+=(history.isEmpty()?"":"\\n\\n")+"YOU  ·  "+message;
         if(history.length()>10000)history=history.substring(history.length()-10000);
-        prefs.edit().putString("chat_history",history).apply();
+        prefs.edit().putString("chat_history",history).putString("last_user_request",message).apply();
         composer.setEnabled(false);toast("PyzAgent đang suy luận trên thiết bị…");
         final String prompt=buildPrompt(message);
         aiExecutor.execute(()->{
