@@ -249,13 +249,16 @@ public class MainActivity extends Activity {
     }
 
     void runAgentPipeline(){
-        if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model GGUF trong Models trước");return;}
+        ModelProvider provider=ModelProviderFactory.create(prefs.getString("remote_endpoint",""),prefs.getString("remote_model","pyz"));
+        if(prefs.getString("remote_endpoint","").isEmpty()&&!LocalLlmBridge.isLoaded()){
+            toast("Hãy nạp GGUF hoặc cấu hình server trong Models");return;
+        }
         String brief=prefs.getString("last_user_request","");
         if(brief.trim().isEmpty()){toast("Hãy gửi yêu cầu đầu tiên trong Chat");return;}
         toast("Agent Pipeline đang chạy tuần tự trên máy…");
         aiExecutor.execute(()->{
             try{
-                AgentOrchestrator orchestrator=new AgentOrchestrator(new LocalModelProvider());
+                AgentOrchestrator orchestrator=new AgentOrchestrator(provider);
                 AgentOrchestrator.RunResult result=orchestrator.run(
                     brief,Arrays.asList(AgentRole.values()),null,null
                 );
@@ -472,24 +475,33 @@ public class MainActivity extends Activity {
     void sendToModel(){
         String message=composer.getText().toString().trim();
         if(message.isEmpty()){toast("Nhập yêu cầu trước đã");return;}
-        String path=prefs.getString("local_model_path","");
-        if(path.isEmpty()||!new File(path).isFile()){toast("Hãy nhập model GGUF trong mục Models trước");return;}
-        if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model trong mục Models trước");return;}
+        String endpoint=prefs.getString("remote_endpoint","");
+        ModelProvider provider=ModelProviderFactory.create(endpoint,prefs.getString("remote_model","pyz"));
+        if(endpoint.isEmpty()){
+            String path=prefs.getString("local_model_path","");
+            if(path.isEmpty()||!new File(path).isFile()){toast("Hãy nhập GGUF hoặc cấu hình server trong Models");return;}
+            if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model GGUF trong Models trước");return;}
+        }
         String history=prefs.getString("chat_history","");
         String priorHistory=history;
         history+=(history.isEmpty()?"":"\n\n")+"YOU  ·  "+message;
         if(history.length()>10000)history=history.substring(history.length()-10000);
         prefs.edit().putString("chat_history",history).putString("last_user_request",message).apply();
-        composer.setEnabled(false);toast("PyzAgent đang suy luận trên thiết bị…");
+        composer.setEnabled(false);
+        toast(endpoint.isEmpty()?"PyzAgent đang chạy trên điện thoại…":"PyzAgent đang kết nối máy chủ riêng…");
         final String prompt=buildPrompt(message,priorHistory);
         aiExecutor.execute(()->{
             try{
-                String answer=LocalLlmBridge.generate(prompt);
-                String updated=prefs.getString("chat_history","")+"\n\nPYZAGENT · LOCAL\n"+answer;
+                String answer=endpoint.isEmpty()?LocalLlmBridge.generate(prompt)
+                    :provider.generate(prompt,java.util.Collections.emptyList(),null);
+                String label=endpoint.isEmpty()?"LOCAL":"SELF-HOSTED";
+                String updated=prefs.getString("chat_history","")+"\n\nPYZAGENT · "+label+"\n"+answer;
                 if(updated.length()>12000)updated=updated.substring(updated.length()-12000);
                 prefs.edit().putString("chat_history",updated).apply();
-                runOnUiThread(()->{if(composer!=null)composer.setEnabled(true);toast("Đã có câu trả lời từ model local");showApp();});
-            }catch(Throwable e){runOnUiThread(()->{if(composer!=null)composer.setEnabled(true);toast("AI local lỗi: "+e.getMessage());});}
+                runOnUiThread(()->{if(composer!=null)composer.setEnabled(true);toast("Đã có câu trả lời");showApp();});
+            }catch(Throwable e){
+                runOnUiThread(()->{if(composer!=null)composer.setEnabled(true);toast("AI lỗi: "+e.getMessage());});
+            }
         });
     }
     void pickFile(){
