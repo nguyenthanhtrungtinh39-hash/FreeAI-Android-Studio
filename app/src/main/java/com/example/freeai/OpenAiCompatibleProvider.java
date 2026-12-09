@@ -14,13 +14,19 @@ import java.util.List;
 public final class OpenAiCompatibleProvider implements ModelProvider {
     private final String endpoint;
     private final String model;
+    private final String bearerToken;
 
     public OpenAiCompatibleProvider(String endpoint, String model) {
+        this(endpoint, model, "");
+    }
+
+    public OpenAiCompatibleProvider(String endpoint, String model, String bearerToken) {
         if (endpoint == null || !endpoint.startsWith("https://")) {
             throw new IllegalArgumentException("Endpoint phải dùng HTTPS");
         }
         this.endpoint = endpoint;
         this.model = model;
+        this.bearerToken = bearerToken == null ? "" : bearerToken.trim();
     }
     @Override public String getId() { return "self-hosted-openai-compatible"; }
     @Override public String getDisplayName() { return "PYZ self-hosted · " + model; }
@@ -39,6 +45,8 @@ public final class OpenAiCompatibleProvider implements ModelProvider {
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json; charset=utf-8");
             connection.setRequestProperty("Accept", "application/json");
+            if (!bearerToken.isEmpty())
+                connection.setRequestProperty("Authorization", "Bearer " + bearerToken);
             JSONArray messages = new JSONArray();
             messages.put(new JSONObject().put("role", "system").put("content", systemPrompt));
             if (conversation != null) {
