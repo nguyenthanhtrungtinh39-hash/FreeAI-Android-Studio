@@ -1,53 +1,50 @@
 # PyzAgent
 
-Bộ điều phối quy trình làm ứng dụng Android bằng nhiều AI, ưu tiên thao tác trực tiếp trên điện thoại và không yêu cầu AI API key.
+PyzAgent là ứng dụng Android AI coding theo hướng **local-first**. Chức năng AI cốt lõi chạy trực tiếp trên điện thoại bằng model GGUF và llama.cpp; không cần API key của OpenAI, Claude, Gemini, DeepSeek, Groq, OpenRouter hoặc nhà cung cấp AI khác.
 
-## Cách hoạt động
+## AI local
 
-Ứng dụng hỗ trợ mở ChatGPT, Gemini, Claude hoặc DeepSeek. Khi bấm **Sao chép prompt + mở AI đã chọn**, ứng dụng sao chép nhiệm vụ vào clipboard rồi mở app AI (nếu đã cài) hoặc trang web tương ứng.
+- Runtime: llama.cpp Android AAR (dev.ffmpegkit-maintained:llama-android:0.1.1), chạy CPU/NEON.
+- Model: người dùng tự nhập tệp GGUF; model không được đóng gói trong APK.
+- Sau khi nhập và nạp model, chat inference chạy trên thiết bị, không gửi prompt tới máy chủ AI.
+- Không cần API key, tài khoản cloud hoặc phí theo token.
+- Runtime hiện hỗ trợ ABI arm64-v8a, Android API 24 trở lên. Thiết bị 32-bit/x86 không được hỗ trợ bởi AAR này.
+- Context mặc định 2048 token, tối đa 384 token đầu ra mỗi lượt trong cấu hình hiện tại. Có thể điều chỉnh sau khi đo RAM và hiệu năng thực tế.
+- Gợi ý thử model nhỏ 0.5B–1.5B ở lượng tử hóa Q4; tốc độ và khả năng phụ thuộc model, RAM, CPU, nhiệt độ và bộ nhớ trống. Không đảm bảo tương đương Claude hay các model cloud lớn.
 
-Người dùng dán prompt và gửi trong AI. Khi có kết quả, quay lại PyzAgent, dán vào ô kết quả và lưu. Những bước sau tự ghép các kết quả đã lưu vào prompt mới.
+### Dùng AI local
 
-## Pipeline
+1. Mở tab **Models**.
+2. Chọn **Nhập model GGUF** và chọn tệp .gguf đã có trên điện thoại.
+3. Chọn **Nạp model vào bộ nhớ**.
+4. Quay lại **Chat**, nhập yêu cầu và gửi.
+5. Khi không dùng nữa, chọn **Giải phóng bộ nhớ model** để trả RAM cho Android.
 
-1. Project Manager: phân tích yêu cầu, lập kế hoạch.
-2. UI/UX: đặc tả màn hình và luồng trải nghiệm.
-3. Android Developer: viết Java Android và hướng dẫn thay file.
-4. Code Reviewer: kiểm tra độc lập, tìm lỗi.
-5. Bug Fixer: sửa lỗi dựa trên báo cáo review.
-6. Release/Build: checklist build và kiểm thử APK.
+Model có thể chiếm hàng trăm MB đến vài GB. Hãy kiểm tra dung lượng trống trước khi nhập. Nếu nạp model thất bại hoặc Android đóng ứng dụng do thiếu RAM, thử model nhỏ hơn.
 
-## Giới hạn cần biết
+## Agent team và giới hạn hiện tại
 
-- Không có API key: ứng dụng không thể tự gọi model nền, tự đọc câu trả lời trong app AI khác hoặc tự gửi tin nhắn.
-- Clipboard + mở app được tự động; thao tác dán/gửi do người dùng thực hiện. Tự động thao tác giao diện bằng Accessibility có thể không ổn định, cần quyền nhạy cảm và không được bật ngầm.
-- GitHub Actions là hệ thống build, không phải AI. Workflow build APK khi push lên nhánh main.
-- Kết quả AI được lưu cục bộ trong SharedPreferences của ứng dụng. Không lưu thông tin bí mật hoặc khóa truy cập trong prompt.
+Các vai trò được thiết kế: Planner, UI Designer, Android Developer, Reviewer, Bug Fixer và Build Agent. Ở phiên bản hiện tại, màn hình Agents mới hiển thị vai trò; pipeline điều phối nhiều bước chưa được nối hoàn chỉnh vào giao diện. Chat đã gọi được model GGUF local, nhưng chưa tự đọc toàn bộ repository, tạo patch nhiều file, chạy lệnh build hoặc sửa lỗi tự động.
+
+Tệp đính kèm ở Chat hiện mới hiển thị tên tệp; chưa được đưa nội dung vào ngữ cảnh model. GitHub workspace và thao tác file trực tiếp vẫn đang phát triển. Không được hiểu danh sách Agent là các model độc lập hoặc là tính năng đã hoàn tất.
+
+## Quyền riêng tư và mạng
+
+- Suy luận local không cần mạng sau khi model đã có trên thiết bị.
+- Tải model, cập nhật ứng dụng và GitHub Actions cần Internet.
+- Không tích hợp trường nhập API key và không gọi API model cloud trong luồng AI chính.
 
 ## Build
 
-GitHub Actions workflow: `.github/workflows/android-build.yml`
-- Trigger: push lên `main` hoặc chạy thủ công.
-- Lệnh: `gradle assembleDebug --no-daemon`
-- Artifact: `PyzAgent-Debug-APK`
+GitHub Actions workflow: .github/workflows/android-build.yml
+- Trigger: push lên main hoặc chạy thủ công.
+- Build: gradle assembleDebug --no-daemon
+- Artifact: PyzAgent-Debug-APK
 
-## Yêu cầu
+## Công nghệ
 
-- Android minSdk 23.
-- Java Android native.
-- Có thể dùng app AI hoặc web AI; cần đăng nhập riêng trong dịch vụ AI nếu dịch vụ yêu cầu.
-
-## Agent core (đang triển khai)
-
-Mã nguồn hiện có các lớp nền tảng:
-- `ModelProvider`: hợp đồng chung cho engine local GGUF hoặc provider khác.
-- `AgentRole`: sáu vai trò chuyên môn với system prompt riêng.
-- `AgentOrchestrator`: chạy tuần tự nhiều vai trò trên cùng một provider, truyền kết quả trước cho vai trò sau, hỗ trợ hủy và callback tiến trình.
-- `ChatStore`: lưu hội thoại và tin nhắn trong SQLite cục bộ.
-- `ChatTurn`: kiểu dữ liệu hội thoại dùng chung.
-
-**Giới hạn hiện tại:** chưa có implementation `ModelProvider` chạy suy luận, vì vậy AgentOrchestrator chưa thể tự trả lời cho tới khi engine model được tích hợp. Giao diện hiện tại vẫn dùng quy trình mở AI bên ngoài và dán kết quả thủ công. Các lớp nền tảng này không phải bằng chứng rằng AI local đã hoạt động.
-
-## Kế hoạch tích hợp runtime
-
-Runtime local cần hỗ trợ ABI của thiết bị, quản lý file GGUF qua Android Storage Access Framework, kiểm tra RAM/dung lượng, chạy suy luận nền có thể hủy, và không tải model vào APK. Giữ minSdk 23 là tiêu chí tương thích; không thêm thư viện làm tăng minSdk nếu chưa có phương án thay thế và kiểm thử.
+- Android native Java + Kotlin bridge.
+- Gradle 8.9, AGP 8.7.3, JDK 17.
+- compileSdk 35, targetSdk 35, minSdk 24.
+- llama.cpp GGUF runtime, CPU/NEON.
+- WorkspaceFileManager và ChatStore là các lớp nền tảng; chưa phải một coding agent tự động hoàn chỉnh.
