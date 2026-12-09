@@ -1,0 +1,130 @@
+package com.example.freeai;
+
+import android.content.Context;
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * App-private project workspace. Agent tools can use this class to create,
+ * read, update and enumerate project files without asking the user to save
+ * each generated file manually.
+ *
+ * This is the file-operation layer only; it does not itself run an AI model.
+ */
+public final class WorkspaceFileManager {
+    private final File root;
+
+    public WorkspaceFileManager(Context context) {
+        root = new File(context.getFilesDir(), "agent-workspace");
+        if (!root.exists() && !root.mkdirs()) {
+            throw new IllegalStateException("Cannot create workspace directory");
+        }
+    }
+
+    public File getRoot() {
+        return root;
+    }
+
+    public synchronized void writeText(String relativePath, String content) throws Exception {
+        File target = resolve(relativePath);
+        File parent = target.getParentFile();
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw new IllegalStateException("Cannot create parent directory");
+        }
+        File temp = new File(target.getParentFile(), target.getName() + ".tmp");
+        try (OutputStreamWriter writer = new OutputStreamWriter(
+                new FileOutputStream(temp), StandardCharsets.UTF_8)) {
+            writer.write(content == null ? "" : content);
+            writer.flush();
+        }
+        if (target.exists() && !target.delete()) {
+            temp.delete();
+            throw new IllegalStateException("Cannot replace " + relativePath);
+        }
+        if (!temp.renameTo(target)) {
+            temp.delete();
+            throw new IllegalStateException("Cannot finish writing " + relativePath);
+        }
+    }
+
+    public synchronized String readText(String relativePath) throws Exception {
+        File target = resolve(relativePath);
+        if (!target.isFile()) throw new IllegalArgumentException("File not found: " + relativePath);
+        StringBuilder result = new StringBuilder();
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                new FileInputStream(target), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) result.append(line).append('\n');
+        }
+        return result.toString();
+    }
+
+    public synchronized boolean delete(String relativePath) throws Exception {
+        File target = resolve(relativePath);
+        if (!target.exists()) return false;
+        return deleteRecursively(target);
+    }
+
+    public synchronized List<String> listFiles() {
+        List<String> files = new ArrayList<>();
+        collect(root, "", files);
+        Collections.sort(files);
+        return files;
+    }
+
+    public synchronized boolean exists(String relativePath) throws Exception {
+        return resolve(relativePath).exists();
+    }
+
+    private File resolve(String relativePath) throws Exception {
+        if (relativePath == null || relativePath.trim().isEmpty()) {
+            throw new IllegalArgumentException("Path is empty");
+        }
+        String normalized = relativePath.replace('\\\\', '/');
+        if (normalized.startsWith("/") || normalized.matches("^[A-Za-z]:.*")) {
+            throw new SecurityException("Absolute paths are not allowed");
+        }
+        String[] parts = normalized.split("/");
+        for (String part : parts) {
+            if ("..".equals(part) || ".".equals(part) || part.isEmpty()) {
+                throw new SecurityException("Unsafe path: " + relativePath);
+            }
+        }
+        File candidate = new File(root, normalized);
+        String rootPath = root.getCanonicalPath() + File.separator;
+        String candidatePath = candidate.getCanonicalPath();
+        if (!candidatePath.startsWith(rootPath)) {
+            throw new SecurityException("Path escapes workspace");
+        }
+        return candidate;
+    }
+
+    private void collect(File directory, String prefix, List<String> output) {
+        File[] children = directory.listFiles();
+        if (children == null) return;
+        for (File child : children) {
+            if (child.getName().endsWith(".tmp")) continue;
+            String path = prefix.isEmpty() ? child.getName() : prefix + "/" + child.getName();
+            if (child.isDirectory()) collect(child, path, output);
+            else output.add(path);
+        }
+    }
+
+    private boolean deleteRecursively(File file) {
+        if (file.isDirectory()) {
+            File[] children = file.listFiles();
+            if (children != null) {
+                for (File child : children) if (!deleteRecursively(child)) return false;
+            }
+        }
+        return file.delete();
+    }
+}
