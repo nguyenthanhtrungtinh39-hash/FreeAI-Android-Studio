@@ -2,388 +2,191 @@ package com.example.freeai;
 
 import android.app.Activity;
 import android.os.Bundle;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
-import android.content.Intent;
-import android.content.SharedPreferences;
+import android.content.*;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
-import android.widget.EditText;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.Spinner;
-import android.widget.TextView;
-import android.widget.Toast;
+import android.widget.*;
+import java.io.*;
+import java.util.*;
 
 public class MainActivity extends Activity {
-    private EditText briefInput, resultInput;
-    private Spinner stageSpinner, modelSpinner;
+    private final int BG=Color.rgb(10,12,16), PANEL=Color.rgb(19,22,29), PANEL2=Color.rgb(27,31,40);
+    private final int EDGE=Color.rgb(43,49,61), FG=Color.rgb(238,241,247), MUTED=Color.rgb(139,148,164);
+    private final int ACCENT=Color.rgb(169,245,202), PURPLE=Color.rgb(183,164,255);
     private SharedPreferences prefs;
+    private LinearLayout root, content, topBar;
+    private EditText composer;
+    private Spinner modelPicker;
+    private TextView status;
+    private String activeTab="Chat", mode="Code", attachedName="";
+    private final String[] models={"ChatGPT","Gemini","Claude","DeepSeek"};
+    private final String[] urls={"https://chatgpt.com/","https://gemini.google.com/","https://claude.ai/","https://chat.deepseek.com/"};
+    private final String[] pkgs={"com.openai.chatgpt","com.google.android.apps.bard","com.anthropic.claude","com.deepseek.chat"};
 
-    private final int bg = Color.rgb(8, 11, 20);
-    private final int panel = Color.rgb(17, 23, 38);
-    private final int panel2 = Color.rgb(23, 31, 49);
-    private final int line = Color.rgb(39, 51, 75);
-    private final int white = Color.rgb(239, 244, 255);
-    private final int muted = Color.rgb(143, 157, 181);
-    private final int cyan = Color.rgb(74, 225, 218);
-    private final int violet = Color.rgb(151, 119, 255);
-
-    private final String[] stages = {
-        "0 · Lập kế hoạch", "1 · Thiết kế UI/UX", "2 · Lập trình Android",
-        "3 · Kiểm tra code", "4 · Sửa lỗi theo review", "5 · Chuẩn bị build APK"
-    };
-    private final String[] models = {"ChatGPT", "Gemini", "Claude", "DeepSeek"};
-    private final String[] packages = {
-        "com.openai.chatgpt", "com.google.android.apps.bard",
-        "com.anthropic.claude", "com.deepseek.chat"
-    };
-    private final String[] urls = {
-        "https://chatgpt.com/", "https://gemini.google.com/",
-        "https://claude.ai/", "https://chat.deepseek.com/"
-    };
-
-    private int dp(float v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
+    GradientDrawable shape(int color,int radius,int stroke){
+        GradientDrawable d=new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius));
+        if(stroke!=0)d.setStroke(dp(1),stroke); return d;
     }
-
-    private GradientDrawable shape(int color, int radius, int stroke) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(dp(radius));
-        if (stroke != 0) d.setStroke(dp(1), stroke);
-        return d;
+    TextView text(String s,int size,int color,boolean bold){
+        TextView t=new TextView(this); t.setText(s); t.setTextSize(size); t.setTextColor(color);
+        t.setTypeface(Typeface.create("sans-serif",bold?Typeface.BOLD:Typeface.NORMAL)); return t;
     }
-
-    private TextView label(String value, int size, int color, boolean bold) {
-        TextView t = new TextView(this);
-        t.setText(value);
-        t.setTextSize(size);
-        t.setTextColor(color);
-        if (bold) t.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        else t.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        return t;
+    LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
+    LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
+    void space(LinearLayout p,int h){View v=new View(this);p.addView(v,new LinearLayout.LayoutParams(1,dp(h)));}
+    LinearLayout.LayoutParams lp(int w,int h){return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));}
+    TextView pill(String s,int color){
+        TextView t=text(s,11,color,true);t.setPadding(dp(11),dp(7),dp(11),dp(7));t.setBackground(shape(PANEL2,30,EDGE));return t;
     }
-
-    private LinearLayout vertical() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.VERTICAL);
-        return l;
+    Button button(String s,boolean primary){
+        Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(13);b.setTypeface(null,Typeface.BOLD);
+        b.setTextColor(primary?Color.rgb(12,24,18):FG);b.setBackground(shape(primary?ACCENT:PANEL2,14,primary?ACCENT:EDGE));
+        b.setPadding(dp(12),dp(7),dp(12),dp(7));return b;
     }
-
-    private LinearLayout horizontal() {
-        LinearLayout l = new LinearLayout(this);
-        l.setOrientation(LinearLayout.HORIZONTAL);
-        l.setGravity(Gravity.CENTER_VERTICAL);
-        return l;
+    EditText edit(String hint,int lines){
+        EditText e=new EditText(this);e.setTextColor(FG);e.setHintTextColor(MUTED);e.setHint(hint);e.setTextSize(14);
+        e.setGravity(Gravity.TOP|Gravity.START);e.setMinLines(lines);e.setPadding(dp(14),dp(12),dp(14),dp(12));
+        e.setBackground(shape(Color.rgb(13,16,22),16,EDGE));return e;
     }
-
-    private void gap(LinearLayout parent, int h) {
-        View v = new View(this);
-        parent.addView(v, new LinearLayout.LayoutParams(1, dp(h)));
-    }
-
-    private LinearLayout card() {
-        LinearLayout c = vertical();
-        c.setPadding(dp(16), dp(15), dp(16), dp(15));
-        c.setBackground(shape(panel, 20, line));
-        return c;
-    }
-
-    private TextView tag(String value, int color) {
-        TextView t = label(value, 10, color, true);
-        t.setLetterSpacing(0.08f);
-        t.setPadding(dp(10), dp(7), dp(10), dp(7));
-        t.setBackground(shape(Color.rgb(25, 37, 54), 30, line));
-        return t;
-    }
-
-    private Button actionButton(String value, boolean primary) {
-        Button b = new Button(this);
-        b.setText(value);
-        b.setAllCaps(false);
-        b.setTextSize(14);
-        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        b.setTextColor(primary ? Color.rgb(5, 18, 27) : white);
-        b.setBackground(shape(primary ? cyan : panel2, 15, primary ? cyan : line));
-        b.setPadding(dp(14), dp(9), dp(14), dp(9));
-        return b;
-    }
-
-    private EditText editor(String hint, int minLines) {
-        EditText e = new EditText(this);
-        e.setTextSize(14);
-        e.setTextColor(white);
-        e.setHintTextColor(Color.rgb(104, 119, 145));
-        e.setHint(hint);
-        e.setGravity(Gravity.TOP | Gravity.START);
-        e.setMinLines(minLines);
-        e.setPadding(dp(14), dp(13), dp(14), dp(13));
-        e.setBackground(shape(Color.rgb(11, 16, 28), 15, line));
-        return e;
-    }
-
-    private void toast(String message) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
-    }
-
-    private String brief() {
-        String value = briefInput.getText().toString().trim();
-        return value.isEmpty()
-            ? "Chưa có mô tả dự án. Hãy hỏi người dùng để làm rõ mục tiêu, tính năng, thiết bị và giới hạn trước khi lập kế hoạch."
-            : value;
-    }
-
-    private int stage() {
-        return Math.max(0, stageSpinner.getSelectedItemPosition());
-    }
-
-    private String previousResults() {
-        StringBuilder b = new StringBuilder();
-        String[] labels = {"KẾ HOẠCH", "ĐẶC TẢ UI", "CODE / THIẾT KẾ KỸ THUẬT", "BÁO CÁO REVIEW", "KẾT QUẢ SỬA LỖI"};
-        for (int i = 0; i < 5; i++) {
-            String value = prefs.getString("result_" + i, "").trim();
-            if (!value.isEmpty()) b.append("\\n--- ").append(labels[i]).append(" ---\\n").append(value).append("\\n");
+    void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
+    @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("pyzagent",MODE_PRIVATE);showApp();}
+    void showApp(){
+        root=col();root.setBackgroundColor(BG);
+        root.setPadding(dp(16),dp(12),dp(16),dp(8));
+        topBar=row();
+        TextView mark=text("✳",25,ACCENT,true);mark.setGravity(Gravity.CENTER);mark.setBackground(shape(Color.rgb(29,48,39),13,Color.rgb(55,91,70)));
+        topBar.addView(mark,lp(42,42));
+        LinearLayout brand=col();TextView title=text("PyzAgent",18,FG,true);brand.addView(title);
+        brand.addView(text("AI WORKSPACE",9,MUTED,true));
+        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);bp.leftMargin=dp(11);topBar.addView(brand,bp);
+        TextView state=pill("● READY",ACCENT);topBar.addView(state);
+        root.addView(topBar);space(root,16);
+        content=col();ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(content);
+        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        buildTab();
+        LinearLayout nav=row();nav.setPadding(dp(3),dp(8),dp(3),dp(5));nav.setBackground(shape(PANEL,18,EDGE));
+        String[] tabs={"Chat","Agents","Files","Models"};
+        for(String tab:tabs){
+            TextView item=text((activeTab.equals(tab)?"● ":"")+tab,12,activeTab.equals(tab)?ACCENT:MUTED,true);
+            item.setGravity(Gravity.CENTER);item.setPadding(dp(3),dp(12),dp(3),dp(12));
+            item.setOnClickListener(v->{activeTab=tab;showApp();});
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);nav.addView(item,p);
         }
-        return b.length() == 0 ? "Chưa có kết quả từ bước trước." : b.toString();
+        space(root,8);root.addView(nav);setContentView(root);
     }
-
-    private String promptForStage() {
-        String base = "Bạn đang tham gia một quy trình nhiều tác nhân AI để xây dựng ứng dụng Android.\\n"
-            + "YÊU CẦU GỐC:\\n" + brief() + "\\n\\n"
-            + "KẾT QUẢ CÁC BƯỚC TRƯỚC (hãy đọc và kế thừa, không làm mất yêu cầu):\\n"
-            + previousResults() + "\\n\\n";
-        switch (stage()) {
-            case 0:
-                return base + "VAI TRÒ: PROJECT MANAGER / LEAD ARCHITECT. Phân tích yêu cầu, xác định phạm vi MVP, kiến trúc, màn hình, dữ liệu, quyền Android, rủi ro và chia nhiệm vụ cho UI Designer, Android Developer, Reviewer. Đề xuất giải pháp miễn phí, ưu tiên Android native Java, minSdk 23. Đưa tiêu chí nghiệm thu.";
-            case 1:
-                return base + "VAI TRÒ: UI/UX DESIGNER. Thiết kế luồng màn hình, component, màu sắc, trạng thái loading/empty/error, thao tác một tay và khả năng tiếp cận. Đưa đặc tả đủ rõ để lập trình viên triển khai.";
-            case 2:
-                return base + "VAI TRÒ: SENIOR ANDROID DEVELOPER. Triển khai theo yêu cầu và đặc tả. Ưu tiên Java Android native, minSdk 23, tránh dependency không cần thiết và API key trả phí. Liệt kê file tạo/sửa, nội dung và cách kiểm thử. Không tuyên bố đã build nếu chưa chạy.";
-            case 3:
-                return base + "VAI TRÒ: INDEPENDENT CODE REVIEWER. Tìm lỗi compile, crash, lifecycle, quyền, bảo mật, mất dữ liệu, hiệu năng và tương thích. Xếp Critical/High/Medium/Low, nêu file, cách tái hiện và phương án sửa. Không bịa kết quả test.";
-            case 4:
-                return base + "VAI TRÒ: BUG FIX ENGINEER. Dựa trên review, sửa từng lỗi có căn cứ. Trả về patch hoặc nội dung file hoàn chỉnh, giữ tính năng đang hoạt động. Nếu thiếu log hoặc file, yêu cầu dữ liệu còn thiếu.";
-            default:
-                return base + "VAI TRÒ: RELEASE / BUILD ENGINEER. Kiểm tra Gradle, manifest, package, SDK, quyền, versioning, artifact và kiểm thử cài đặt. Đưa checklist GitHub Actions và cách xử lý log. Không tuyên bố build thành công nếu chưa có log thực tế.";
+    void heading(String title,String sub){
+        content.addView(text(title,25,FG,true));space(content,5);
+        content.addView(text(sub,12,MUTED,false));space(content,17);
+    }
+    LinearLayout panel(){
+        LinearLayout p=col();p.setPadding(dp(14),dp(14),dp(14),dp(14));p.setBackground(shape(PANEL,18,EDGE));return p;
+    }
+    void buildTab(){
+        if("Chat".equals(activeTab))buildChat();
+        else if("Agents".equals(activeTab))buildAgents();
+        else if("Files".equals(activeTab))buildFiles();
+        else buildModels();
+    }
+    void buildChat(){
+        heading("Chat", "Một nơi để trò chuyện, lập kế hoạch và làm việc với code.");
+        LinearLayout chips=row();chips.addView(pill("PROJECT  "+prefs.getString("project","Untitled project"),ACCENT));
+        content.addView(chips);space(content,14);
+        LinearLayout modes=row();
+        String[] ms={"Ask","Code","Plan"};
+        for(String m:ms){TextView t=pill((mode.equals(m)?"✓ ":"")+m,mode.equals(m)?ACCENT:MUTED);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.rightMargin=dp(7);modes.addView(t,p);
+            t.setOnClickListener(v->{mode=m;showApp();});}
+        content.addView(modes);space(content,14);
+        LinearLayout transcript=panel();
+        transcript.addView(text("✳  PYZAGENT",11,ACCENT,true));space(transcript,9);
+        transcript.addView(text("Mình có thể giúp bạn thiết kế ứng dụng, đọc cấu trúc dự án, lập kế hoạch code và chuẩn bị các thay đổi. Chọn model bên dưới để chuyển yêu cầu sang AI.",14,FG,false));
+        space(transcript,13);
+        String history=prefs.getString("chat_history","");
+        if(!history.isEmpty()){
+            TextView h=text(history,13,MUTED,false);h.setLineSpacing(dp(4),1f);transcript.addView(h);
         }
+        content.addView(transcript);space(content,12);
+        if(!attachedName.isEmpty()){content.addView(pill("📎  "+attachedName,ACCENT));space(content,8);}
+        LinearLayout compose=panel();
+        composer=edit("Nhắn tin cho PyzAgent… mô tả việc bạn muốn làm",4);
+        compose.addView(composer,lp(-1,-2));space(compose,10);
+        LinearLayout tools=row();
+        Button attach=button("＋ File",false);attach.setOnClickListener(v->pickFile());tools.addView(attach);
+        modelPicker=new Spinner(this);ArrayAdapter<String>a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,models);
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);modelPicker.setAdapter(a);
+        int selected=prefs.getInt("model",0);modelPicker.setSelection(selected);
+        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,dp(46),1);sp.leftMargin=dp(6);tools.addView(modelPicker,sp);
+        Button send=button("Gửi  ↑",true);LinearLayout.LayoutParams sb=lp(-2,46);sb.leftMargin=dp(6);tools.addView(send,sb);
+        send.setOnClickListener(v->sendToModel());
+        compose.addView(tools);content.addView(compose);space(content,12);
+        content.addView(text("MẸO",10,MUTED,true));space(content,6);
+        content.addView(text("Code mode phù hợp yêu cầu lập trình. Plan mode dùng để phân tích và chia nhỏ công việc trước khi sửa dự án.",11,MUTED,false));
     }
-
-    private void copyPrompt() {
-        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
-        clipboard.setPrimaryClip(ClipData.newPlainText("PyzAgent Agent Task", promptForStage()));
-        toast("Đã sao chép nhiệm vụ. Đang mở " + models[modelSpinner.getSelectedItemPosition()] + "…");
+    void buildAgents(){
+        heading("Agent team","Các vai trò chuyên môn trong một quy trình coding.");
+        String[][] agents={{"◈","Planner","Phân tích yêu cầu, kiến trúc và chia task."},{"✧","UI Designer","Luồng màn hình, component và trải nghiệm."},{"⌘","Developer","Triển khai code và thay đổi nhiều file."},{"✓","Reviewer","Kiểm tra lỗi, bảo mật và chất lượng code."},{"⚡","Bug Fixer","Phân tích log và đề xuất bản sửa."},{"▣","Build Agent","Gradle, GitHub Actions và APK."}};
+        for(String[] ag:agents){LinearLayout p=panel();LinearLayout r=row();r.addView(text(ag[0],22,ACCENT,true));
+            LinearLayout c=col();c.addView(text(ag[1],15,FG,true));c.addView(text(ag[2],11,MUTED,false));
+            LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(0,-2,1);q.leftMargin=dp(12);r.addView(c,q);r.addView(pill("ROLE",PURPLE));p.addView(r);content.addView(p);space(content,9);}
+        TextView note=text("Lưu ý: hiện đây là danh sách vai trò và prompt workflow. Chúng chưa phải sáu model độc lập chạy song song; cần tích hợp provider và runtime để thực thi tự động.",11,MUTED,false);
+        content.addView(note);
     }
-
-    private void openSelectedModel() {
-        int index = modelSpinner.getSelectedItemPosition();
-        copyPrompt();
-        try {
-            Intent launch = getPackageManager().getLaunchIntentForPackage(packages[index]);
-            if (launch != null) {
-                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(launch);
-            } else startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(urls[index])));
-        } catch (Exception e) {
-            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(urls[index]))); }
-            catch (Exception ignored) { toast("Không mở được ứng dụng hoặc trang web AI."); }
+    void buildFiles(){
+        heading("Workspace","Quản lý dự án và tệp đầu vào.");
+        LinearLayout p=panel();p.addView(text("PROJECT",10,MUTED,true));space(p,6);
+        EditText project=edit("Tên dự án",1);project.setText(prefs.getString("project","Untitled project"));p.addView(project);
+        space(p,9);Button save=button("Lưu tên dự án",false);save.setOnClickListener(v->{prefs.edit().putString("project",project.getText().toString().trim()).apply();toast("Đã lưu");});p.addView(save);
+        content.addView(p);space(content,12);
+        LinearLayout f=panel();f.addView(text("TỆP ĐÍNH KÈM",15,FG,true));space(f,7);
+        f.addView(text(attachedName.isEmpty()?"Chưa chọn tệp. Chọn tệp để đưa vào ngữ cảnh khi chuyển yêu cầu sang model.":attachedName,12,MUTED,false));
+        space(f,10);Button pick=button("＋ Chọn tệp từ điện thoại",true);pick.setOnClickListener(v->pickFile());f.addView(pick);content.addView(f);space(content,12);
+        content.addView(text("GitHub workspace, duyệt repository, diff và thao tác file trực tiếp sẽ được tích hợp theo từng phần; hiện chưa có kết nối repository trong app.",11,MUTED,false));
+    }
+    void buildModels(){
+        heading("Model center","Chọn nhà cung cấp AI cho phiên làm việc.");
+        LinearLayout p=panel();p.addView(text("MODEL HANDOFF",15,FG,true));space(p,6);
+        p.addView(text("Các lựa chọn dưới đây mở dịch vụ tương ứng. Đây chưa phải kết nối API trực tiếp hoặc model local.",11,MUTED,false));space(p,12);
+        for(int i=0;i<models.length;i++){final int ix=i;Button b=button(models[i]+"  ↗",false);b.setOnClickListener(v->{prefs.edit().putInt("model",ix).apply();openModel(ix,buildPrompt("Mở dịch vụ AI"));});p.addView(b);space(p,7);}
+        content.addView(p);space(content,12);
+        LinearLayout local=panel();local.addView(text("LOCAL MODEL",15,FG,true));space(local,6);
+        local.addView(text("Chưa tích hợp engine GGUF/llama.cpp. Khi có runtime tương thích Android và kiểm thử RAM/ABI, mục này sẽ cho phép nhập model chạy offline, không cần API key.",12,MUTED,false));content.addView(local);
+    }
+    String buildPrompt(String user){
+        String context="Bạn là trợ lý coding trong PyzAgent. Làm rõ yêu cầu, không bịa việc đã thực hiện. Ưu tiên Android Java minSdk 23. Khi đề xuất sửa code, nêu file, patch và cách kiểm thử.\nChế độ: "+mode+"\nDự án: "+prefs.getString("project","Untitled project")+"\n";
+        if(!attachedName.isEmpty())context+="Tệp người dùng đã chọn: "+attachedName+" (hiện app mới ghi nhận tên tệp, chưa trích xuất nội dung).\n";
+        if("Plan".equals(mode))context+="Lập kế hoạch theo từng bước, kiến trúc, rủi ro và tiêu chí nghiệm thu.\n";
+        else if("Code".equals(mode))context+="Hãy đóng vai coding agent: phân tích, nêu file cần thay đổi, cung cấp patch đầy đủ và test.\n";
+        return context+"YÊU CẦU NGƯỜI DÙNG:\n"+user;
+    }
+    void sendToModel(){
+        String message=composer.getText().toString().trim();if(message.isEmpty()){toast("Nhập yêu cầu trước đã");return;}
+        String history=prefs.getString("chat_history","");
+        history+=(history.isEmpty()?"":"\n\n")+"YOU  ·  "+message;
+        prefs.edit().putString("chat_history",history).apply();
+        int index=modelPicker.getSelectedItemPosition();prefs.edit().putInt("model",index).apply();
+        openModel(index,buildPrompt(message));
+    }
+    void openModel(int index,String prompt){
+        ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("PyzAgent task",prompt));
+        toast("Đã sao chép yêu cầu. Mở "+models[index]+" để tiếp tục.");
+        try{Intent i=getPackageManager().getLaunchIntentForPackage(pkgs[index]);if(i!=null){startActivity(i);return;}}
+        catch(Exception ignored){}
+        try{startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(urls[index])));}catch(Exception e){toast("Không mở được dịch vụ AI");}
+    }
+    void pickFile(){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");
+        startActivityForResult(i,41);
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request==41&&result==RESULT_OK&&data!=null&&data.getData()!=null){
+            Uri u=data.getData();getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            attachedName=u.getLastPathSegment();toast("Đã chọn tệp: "+attachedName);showApp();
         }
-    }
-
-    private void saveProject() {
-        prefs.edit().putString("brief", briefInput.getText().toString()).apply();
-        toast("Đã lưu dự án trên điện thoại.");
-    }
-
-    private void saveResult() {
-        int s = stage();
-        prefs.edit().putString("brief", briefInput.getText().toString())
-            .putString("result_" + s, resultInput.getText().toString()).apply();
-        toast("Đã lưu kết quả công đoạn " + s + ".");
-    }
-
-    private void loadStageResult() {
-        if (resultInput != null) resultInput.setText(prefs.getString("result_" + stage(), ""));
-    }
-
-    private void addSection(LinearLayout root, String number, String title) {
-        LinearLayout row = horizontal();
-        row.addView(tag(number, cyan));
-        TextView t = label(title, 13, white, true);
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
-        p.leftMargin = dp(10);
-        row.addView(t, p);
-        root.addView(row);
-        gap(root, 10);
-    }
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        prefs = getSharedPreferences("freeai_workspace", MODE_PRIVATE);
-
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(bg);
-        LinearLayout root = vertical();
-        root.setPadding(dp(18), dp(20), dp(18), dp(30));
-        scroll.addView(root);
-
-        LinearLayout top = horizontal();
-        TextView logo = label("✦", 27, cyan, true);
-        logo.setGravity(Gravity.CENTER);
-        logo.setBackground(shape(Color.rgb(20, 47, 57), 14, Color.rgb(40, 105, 112)));
-        top.addView(logo, new LinearLayout.LayoutParams(dp(48), dp(48)));
-        LinearLayout brand = vertical();
-        TextView name = label("PYZAGENT", 17, white, true);
-        name.setLetterSpacing(0.16f);
-        brand.addView(name);
-        brand.addView(label("AGENT STUDIO  /  LOCAL FIRST", 9, muted, true));
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, -2, 1);
-        bp.leftMargin = dp(12);
-        top.addView(brand, bp);
-        top.addView(tag("BETA  •  0.4", violet));
-        root.addView(top);
-        gap(root, 24);
-
-        TextView eyebrow = label("YOUR PRIVATE AI WORKSPACE", 10, cyan, true);
-        eyebrow.setLetterSpacing(0.15f);
-        root.addView(eyebrow);
-        gap(root, 8);
-        TextView headline = label("Build beyond\n imagination.", 32, white, true);
-        headline.setLineSpacing(dp(1), 1.0f);
-        root.addView(headline);
-        gap(root, 8);
-        TextView sub = label("Một không gian điều phối AI để biến ý tưởng thành sản phẩm Android.", 14, muted, false);
-        sub.setLineSpacing(dp(3), 1.0f);
-        root.addView(sub);
-        gap(root, 17);
-
-        LinearLayout status = horizontal();
-        status.setPadding(dp(13), dp(11), dp(13), dp(11));
-        status.setBackground(shape(Color.rgb(13, 35, 38), 14, Color.rgb(31, 83, 83)));
-        TextView dot = label("●", 12, cyan, true);
-        status.addView(dot);
-        TextView statusText = label("  LOCAL-FIRST WORKSPACE     •     NO API KEY", 10, Color.rgb(156, 222, 218), true);
-        status.addView(statusText);
-        root.addView(status);
-        gap(root, 20);
-
-        LinearLayout stats = horizontal();
-        String[][] metrics = {{"01","PROJECT"}, {"06","WORKFLOW STEPS"}, {"04","AI HANDOFFS"}};
-        for (int i = 0; i < metrics.length; i++) {
-            LinearLayout tile = vertical();
-            tile.setPadding(dp(11), dp(12), dp(8), dp(12));
-            tile.setBackground(shape(panel, 15, line));
-            tile.addView(label(metrics[i][0], 20, i == 0 ? cyan : white, true));
-            gap(tile, 3);
-            tile.addView(label(metrics[i][1], 8, muted, true));
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, -2, 1);
-            if (i > 0) tp.leftMargin = dp(7);
-            stats.addView(tile, tp);
-        }
-        root.addView(stats);
-        gap(root, 23);
-
-        addSection(root, "01", "PROJECT BRIEF");
-        LinearLayout projectCard = card();
-        projectCard.addView(label("What are we creating?", 15, white, true));
-        gap(projectCard, 6);
-        projectCard.addView(label("Mô tả mục tiêu, tính năng và trải nghiệm bạn muốn.", 12, muted, false));
-        gap(projectCard, 12);
-        briefInput = editor("Ví dụ: Tạo ứng dụng Android quản lý file có tìm kiếm, phân loại và giao diện hiện đại...", 4);
-        briefInput.setText(prefs.getString("brief", ""));
-        projectCard.addView(briefInput, new LinearLayout.LayoutParams(-1, -2));
-        gap(projectCard, 10);
-        Button saveBrief = actionButton("Lưu project brief", false);
-        saveBrief.setOnClickListener(v -> saveProject());
-        projectCard.addView(saveBrief);
-        root.addView(projectCard);
-        gap(root, 22);
-
-        addSection(root, "02", "AGENT WORKFLOW");
-        LinearLayout flow = card();
-        flow.addView(label("Đội ngũ cộng tác", 15, white, true));
-        gap(flow, 11);
-        String[] roles = {"◈  Planner", "✧  UI / UX", "⌘  Developer", "✓  Reviewer", "⚡  Bug Fixer", "▣  Build Agent"};
-        for (int i = 0; i < roles.length; i += 2) {
-            LinearLayout r = horizontal();
-            TextView a = tag(roles[i], i == 0 ? cyan : muted);
-            r.addView(a, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView b = tag(roles[i + 1], violet);
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(0, -2, 1);
-            rp.leftMargin = dp(8);
-            r.addView(b, rp);
-            flow.addView(r);
-            if (i < roles.length - 2) gap(flow, 8);
-        }
-        gap(flow, 12);
-        flow.addView(label("Các vai trò hiện được điều phối bằng quy trình prompt thủ công; local model và agent tự thao tác sẽ được tích hợp ở các bước tiếp theo.", 11, muted, false));
-        root.addView(flow);
-        gap(root, 22);
-
-        addSection(root, "03", "SELECT TASK");
-        LinearLayout taskCard = card();
-        taskCard.addView(label("Bạn muốn agent thực hiện bước nào?", 14, white, true));
-        gap(taskCard, 8);
-        stageSpinner = new Spinner(this);
-        ArrayAdapter<String> stageAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, stages);
-        stageAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        stageSpinner.setAdapter(stageAdapter);
-        stageSpinner.setSelection(prefs.getInt("stage", 0));
-        taskCard.addView(stageSpinner, new LinearLayout.LayoutParams(-1, dp(50)));
-        stageSpinner.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            public void onItemSelected(android.widget.AdapterView<?> p, View v, int position, long id) {
-                prefs.edit().putInt("stage", position).apply();
-                loadStageResult();
-            }
-            public void onNothingSelected(android.widget.AdapterView<?> p) { }
-        });
-        gap(taskCard, 10);
-        taskCard.addView(label("AI PROVIDER", 9, muted, true));
-        gap(taskCard, 4);
-        modelSpinner = new Spinner(this);
-        ArrayAdapter<String> modelAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, models);
-        modelAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        modelSpinner.setAdapter(modelAdapter);
-        taskCard.addView(modelSpinner, new LinearLayout.LayoutParams(-1, dp(48)));
-        gap(taskCard, 10);
-        Button launch = actionButton("✦   Generate task & open AI", true);
-        launch.setOnClickListener(v -> openSelectedModel());
-        taskCard.addView(launch);
-        root.addView(taskCard);
-        gap(root, 22);
-
-        addSection(root, "04", "AGENT OUTPUT");
-        LinearLayout outputCard = card();
-        outputCard.addView(label("Work results", 15, white, true));
-        gap(outputCard, 5);
-        outputCard.addView(label("Lưu câu trả lời để giữ ngữ cảnh giữa các công đoạn.", 11, muted, false));
-        gap(outputCard, 10);
-        resultInput = editor("Dán kết quả AI vào đây...", 6);
-        outputCard.addView(resultInput, new LinearLayout.LayoutParams(-1, -2));
-        loadStageResult();
-        gap(outputCard, 10);
-        Button saveResult = actionButton("Lưu kết quả công đoạn", false);
-        saveResult.setOnClickListener(v -> saveResult());
-        outputCard.addView(saveResult);
-        root.addView(outputCard);
-        gap(root, 22);
-
-        LinearLayout footer = vertical();
-        footer.setGravity(Gravity.CENTER);
-        footer.addView(label("PYZAGENT  •  BUILT FOR CREATORS", 9, muted, true));
-        gap(footer, 5);
-        footer.addView(label("Think locally. Build boldly.", 12, cyan, true));
-        root.addView(footer);
-
-        setContentView(scroll);
     }
 }
