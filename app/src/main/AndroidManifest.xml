@@ -8,7 +8,7 @@
     </queries>
     <application
         android:allowBackup="false"
-        android:label="FreeAI Agent Studio"
+        android:label="PyzAgent"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
             android:name=".MainActivity"
