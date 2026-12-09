@@ -8,9 +8,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Executes dependency-aware specialist tasks through one configured provider.
- * Tasks are distinct prompts, not distinct foundation models; the current
- * implementation is deliberately sequential and memory-bounded.
+ * Executes dependency-aware specialist tasks through role-routed providers.
+ * Roles can use separate configured deployments; execution remains sequential.
  */
 public final class AgentOrchestrator {
     public interface Listener {
@@ -47,11 +46,20 @@ public final class AgentOrchestrator {
         public String getContent() { return content; }
     }
 
-    private final ModelProvider provider;
+    private final AgentProviderRouter providerRouter;
 
     public AgentOrchestrator(ModelProvider provider) {
-        if (provider == null) throw new IllegalArgumentException("provider is required");
-        this.provider = provider;
+        this(new AgentProviderRouter(provider), true);
+    }
+
+    private AgentOrchestrator(AgentProviderRouter providerRouter, boolean routed) {
+        if (providerRouter == null) throw new IllegalArgumentException("provider router is required");
+        this.providerRouter = providerRouter;
+    }
+
+    /** Creates an orchestrator that can route different roles to separate model deployments. */
+    public static AgentOrchestrator usingRouter(AgentProviderRouter providerRouter) {
+        return new AgentOrchestrator(providerRouter, true);
     }
 
     /** Backward-compatible pipeline API; each role depends on the previous role. */
@@ -67,10 +75,6 @@ public final class AgentOrchestrator {
             throw new IllegalArgumentException("Project brief is empty");
         }
         if (graph == null) throw new IllegalArgumentException("Agent task graph is required");
-        if (!provider.isReady()) {
-            throw new IllegalStateException("Model provider is not ready: " + provider.getDisplayName());
-        }
-
         List<AgentTaskGraph.Task> tasks = graph.getExecutionOrder();
         String runId = UUID.randomUUID().toString();
         List<AgentOutput> outputs = new ArrayList<>();
@@ -81,6 +85,11 @@ public final class AgentOrchestrator {
             }
             AgentTaskGraph.Task task = tasks.get(i);
             AgentRole role = task.getRole();
+            ModelProvider provider = providerRouter.providerFor(role);
+            if (!provider.isReady()) {
+                throw new IllegalStateException("Model provider is not ready for "
+                    + role.getTitle() + ": " + provider.getDisplayName());
+            }
             if (listener != null) listener.onAgentStarted(role, i + 1, tasks.size());
 
             List<ChatTurn> context = new ArrayList<>();
