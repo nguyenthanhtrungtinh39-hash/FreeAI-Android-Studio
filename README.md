@@ -36,3 +36,18 @@ GitHub Actions workflow: `.github/workflows/android-build.yml`
 - Android minSdk 23.
 - Java Android native.
 - Có thể dùng app AI hoặc web AI; cần đăng nhập riêng trong dịch vụ AI nếu dịch vụ yêu cầu.
+
+## Agent core (đang triển khai)
+
+Mã nguồn hiện có các lớp nền tảng:
+- `ModelProvider`: hợp đồng chung cho engine local GGUF hoặc provider khác.
+- `AgentRole`: sáu vai trò chuyên môn với system prompt riêng.
+- `AgentOrchestrator`: chạy tuần tự nhiều vai trò trên cùng một provider, truyền kết quả trước cho vai trò sau, hỗ trợ hủy và callback tiến trình.
+- `ChatStore`: lưu hội thoại và tin nhắn trong SQLite cục bộ.
+- `ChatTurn`: kiểu dữ liệu hội thoại dùng chung.
+
+**Giới hạn hiện tại:** chưa có implementation `ModelProvider` chạy suy luận, vì vậy AgentOrchestrator chưa thể tự trả lời cho tới khi engine model được tích hợp. Giao diện hiện tại vẫn dùng quy trình mở AI bên ngoài và dán kết quả thủ công. Các lớp nền tảng này không phải bằng chứng rằng AI local đã hoạt động.
+
+## Kế hoạch tích hợp runtime
+
+Runtime local cần hỗ trợ ABI của thiết bị, quản lý file GGUF qua Android Storage Access Framework, kiểm tra RAM/dung lượng, chạy suy luận nền có thể hủy, và không tải model vào APK. Giữ minSdk 23 là tiêu chí tương thích; không thêm thư viện làm tăng minSdk nếu chưa có phương án thay thế và kiểm thử.
