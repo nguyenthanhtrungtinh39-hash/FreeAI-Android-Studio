@@ -26,6 +26,9 @@ jobs:
           python-version: "3.11"
       - name: Compile training scripts
         run: python -m compileall -q training
+      - name: Unit-test dataset validator
+        working-directory: training
+        run: python -m unittest discover -s tests -v
       - name: Validate SFT datasets
         run: |
           python training/validate_dataset.py \
