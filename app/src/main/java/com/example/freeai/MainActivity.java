@@ -1,6 +1,7 @@
 package com.example.freeai;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.content.*;
 import android.graphics.Color;
@@ -165,15 +166,110 @@ public class MainActivity extends Activity {
         });
     }
     void buildFiles(){
-        heading("Workspace","Quản lý dự án và tệp đầu vào.");
-        LinearLayout p=panel();p.addView(text("PROJECT",10,MUTED,true));space(p,6);
-        EditText project=edit("Tên dự án",1);project.setText(prefs.getString("project","Untitled project"));p.addView(project);
-        space(p,9);Button save=button("Lưu tên dự án",false);save.setOnClickListener(v->{prefs.edit().putString("project",project.getText().toString().trim()).apply();toast("Đã lưu");});p.addView(save);
-        content.addView(p);space(content,12);
-        LinearLayout f=panel();f.addView(text("TỆP ĐÍNH KÈM",15,FG,true));space(f,7);
-        f.addView(text(attachedName.isEmpty()?"Chưa chọn tệp. Chọn tệp để đưa vào ngữ cảnh khi chuyển yêu cầu sang model.":attachedName,12,MUTED,false));
-        space(f,10);Button pick=button("＋ Chọn tệp từ điện thoại",true);pick.setOnClickListener(v->pickFile());f.addView(pick);content.addView(f);space(content,12);
-        content.addView(text("GitHub workspace, duyệt repository, diff và thao tác file trực tiếp sẽ được tích hợp theo từng phần; hiện chưa có kết nối repository trong app.",11,MUTED,false));
+        heading("Workspace","Nhập mã nguồn, xem và yêu cầu AI đề xuất sửa tệp.");
+        LinearLayout project=panel();
+        project.addView(text("PROJECT",10,MUTED,true));space(project,6);
+        EditText name=edit("Tên dự án",1);name.setText(prefs.getString("project","Untitled project"));project.addView(name);
+        space(project,8);
+        Button saveName=button("Lưu tên dự án",false);
+        saveName.setOnClickListener(v->{prefs.edit().putString("project",name.getText().toString().trim()).apply();toast("Đã lưu tên dự án");});
+        project.addView(saveName);space(project,8);
+        Button importZip=button("＋ Nhập project ZIP",true);importZip.setOnClickListener(v->pickProjectZip());project.addView(importZip);
+        content.addView(project);space(content,12);
+        LinearLayout files=panel();files.addView(text("TỆP TRONG WORKSPACE",15,FG,true));space(files,7);
+        try{
+            List<String> paths=new WorkspaceFileManager(this).listFiles();
+            if(paths.isEmpty())files.addView(text("Chưa có mã nguồn. Nhập tệp ZIP của dự án để bắt đầu.",12,MUTED,false));
+            for(String path:paths){
+                Button item=button("▤  "+path,false);
+                item.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
+                item.setOnClickListener(v->openWorkspaceFile(path));
+                files.addView(item);space(files,5);
+            }
+        }catch(Exception e){files.addView(text("Không đọc được workspace: "+e.getMessage(),12,MUTED,false));}
+        content.addView(files);space(content,10);
+        content.addView(text("ZIP được giải nén an toàn vào vùng riêng của ứng dụng. Chỉ các tệp mã nguồn/văn bản được nhập; tệp nhị phân bị bỏ qua. AI chỉ đề xuất nội dung thay thế, bạn xem trước và bấm Lưu mới ghi đè tệp.",11,MUTED,false));
+    }
+    void pickProjectZip(){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");startActivityForResult(i,43);
+    }
+    void importProjectZip(Uri uri){
+        toast("Đang nhập mã nguồn dự án…");
+        aiExecutor.execute(()->{
+            try{
+                int count=ProjectZipImporter.importTextFiles(getContentResolver(),uri,new WorkspaceFileManager(this));
+                runOnUiThread(()->{toast("Đã nhập "+count+" tệp mã nguồn");showApp();});
+            }catch(Exception e){runOnUiThread(()->toast("Nhập ZIP lỗi: "+e.getMessage()));}
+        });
+    }
+    void openWorkspaceFile(String path){
+        try{
+            String source=new WorkspaceFileManager(this).readText(path);
+            EditText editor=edit("Nội dung tệp",12);editor.setText(source);editor.setMinLines(12);
+            ScrollView scroll=new ScrollView(this);scroll.addView(editor);
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle(path).setView(scroll)
+                .setPositiveButton("Lưu",null).setNegativeButton("Đóng",null)
+                .setNeutralButton("AI đề xuất sửa",null).create();
+            dialog.setOnShowListener(v->{
+                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+                    try{
+                        WorkspaceFileManager manager=new WorkspaceFileManager(this);
+                        manager.writeText(".pyzagent-backups/"+path.replace("/","__")+".bak",source);
+                        manager.writeText(path,editor.getText().toString());
+                        dialog.dismiss();toast("Đã lưu tệp và tạo bản sao lưu");showApp();
+                    }catch(Exception e){toast("Lưu tệp lỗi: "+e.getMessage());}
+                });
+                dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(w->{
+                    String current=editor.getText().toString();dialog.dismiss();showAiEditDialog(path,current);
+                });
+            });
+            dialog.show();
+        }catch(Exception e){toast("Không mở được tệp: "+e.getMessage());}
+    }
+    void showAiEditDialog(String path,String source){
+        if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model local trong Models trước");return;}
+        if(source.length()>24000){toast("Tệp quá dài cho một lần sửa. Hãy chọn tệp nhỏ hơn.");return;}
+        EditText request=edit("Mô tả thay đổi muốn AI thực hiện",4);
+        new AlertDialog.Builder(this).setTitle("Yêu cầu AI sửa: "+path).setMessage("AI sẽ tạo bản đề xuất. Tệp gốc không bị thay đổi cho đến khi bạn xác nhận lưu.")
+            .setView(request).setNegativeButton("Hủy",null)
+            .setPositiveButton("Tạo đề xuất", (d,w)->{
+                String instruction=request.getText().toString().trim();
+                if(instruction.isEmpty()){toast("Hãy mô tả thay đổi");return;}
+                toast("AI đang phân tích và tạo bản sửa…");
+                aiExecutor.execute(()->{
+                    try{
+                        String system="Bạn là kỹ sư phần mềm. Trả về TOÀN BỘ nội dung tệp đã sửa, không dùng markdown fence, không giải thích bên ngoài. Giữ nguyên các phần không liên quan. Nếu thiếu thông tin, không tự bịa API.";
+                        String prompt="Đường dẫn: "+path+"\nYÊU CẦU SỬA:\n"+instruction+"\n\nNỘI DUNG TỆP HIỆN TẠI:\n"+source;
+                        String proposal=stripCodeFence(LocalLlmBridge.generateWithSystemPrompt(system,prompt));
+                        runOnUiThread(()->showPatchPreview(path,source,proposal));
+                    }catch(Throwable e){runOnUiThread(()->toast("AI sửa tệp lỗi: "+e.getMessage()));}
+                });
+            }).show();
+    }
+    String stripCodeFence(String value){
+        if(value==null)return "";
+        String out=value.trim();
+        if(out.startsWith("```")){
+            int first=out.indexOf('\n');if(first>=0)out=out.substring(first+1);
+            int last=out.lastIndexOf("```");if(last>=0)out=out.substring(0,last);
+        }
+        return out.trim();
+    }
+    void showPatchPreview(String path,String original,String proposal){
+        EditText preview=edit("Bản sửa do AI đề xuất",14);preview.setText(proposal);preview.setMinLines(14);
+        ScrollView scroll=new ScrollView(this);scroll.addView(preview);
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Xem trước bản sửa")
+            .setMessage("Kiểm tra nội dung trước khi lưu. Bản gốc sẽ được sao lưu.")
+            .setView(scroll).setPositiveButton("Lưu bản sửa",null).setNegativeButton("Hủy",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+            try{
+                WorkspaceFileManager manager=new WorkspaceFileManager(this);
+                manager.writeText(".pyzagent-backups/"+path.replace("/","__")+".bak",original);
+                manager.writeText(path,preview.getText().toString());
+                dialog.dismiss();toast("Đã lưu bản sửa và giữ bản sao lưu");showApp();
+            }catch(Exception e){toast("Không lưu được: "+e.getMessage());}
+        }));
+        dialog.show();
     }
     void buildModels(){
         heading("Local model","AI chạy trực tiếp trên điện thoại · Không API key.");
@@ -269,6 +365,7 @@ public class MainActivity extends Activity {
         if(result==RESULT_OK&&data!=null&&data.getData()!=null){
             Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(SecurityException ignored){}
             if(request==42){importModel(u);return;}
+            if(request==43){importProjectZip(u);return;}
             if(request==41){attachedName=getDisplayName(u);toast("Đã chọn tệp: "+attachedName);showApp();}
         }
     }
