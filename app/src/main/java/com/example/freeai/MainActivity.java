@@ -135,7 +135,7 @@ public class MainActivity extends Activity {
         for(String[] ag:agents){LinearLayout p=panel();LinearLayout r=row();r.addView(text(ag[0],22,ACCENT,true));
             LinearLayout c=col();c.addView(text(ag[1],15,FG,true));c.addView(text(ag[2],11,MUTED,false));
             LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(0,-2,1);q.leftMargin=dp(12);r.addView(c,q);r.addView(pill("ROLE",PURPLE));p.addView(r);content.addView(p);space(content,9);}
-        TextView note=text("Đây là sáu vai trò chuyên môn dự kiến dùng chung model local. Pipeline tự động nhiều bước và thao tác sửa dự án chưa được nối vào giao diện.",11,MUTED,false);
+        TextView note=text("Sáu vai trò chạy tuần tự bằng cùng model llama.cpp đang nạp trên máy. Mỗi vai trò nhận yêu cầu gốc cùng kết quả các vai trò trước và tạo báo cáo; pipeline chưa tự ghi nhiều tệp hoặc chạy Gradle.",11,MUTED,false);
         content.addView(note);
     }
     void runAgentPipeline(){
