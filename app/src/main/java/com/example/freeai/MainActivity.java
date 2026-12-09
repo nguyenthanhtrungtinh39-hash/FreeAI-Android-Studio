@@ -421,6 +421,32 @@ public class MainActivity extends Activity {
             toast(endpoint.isEmpty()?"Đã tắt server, quay về GGUF local":"Đã lưu server PYZ");showApp();
         });
         remote.addView(saveRemote);space(remote,7);
+        Button testRemote=button("Kiểm tra kết nối và model",false);
+        testRemote.setOnClickListener(v->{
+            String endpoint=endpointInput.getText().toString().trim();
+            String modelName=modelInput.getText().toString().trim();
+            if(endpoint.isEmpty()||!endpoint.startsWith("https://")){
+                toast("Nhập endpoint HTTPS trước khi kiểm tra");return;
+            }
+            ModelProvider testProvider;
+            try{testProvider=ModelProviderFactory.create(endpoint,modelName);}
+            catch(Exception error){toast("Cấu hình không hợp lệ: "+error.getMessage());return;}
+            testRemote.setEnabled(false);
+            toast("Đang gửi yêu cầu kiểm tra tới server…");
+            aiExecutor.execute(()->{
+                try{
+                    String answer=testProvider.generate(
+                        "Bạn là máy chủ kiểm tra PYZ. Hãy trả lời đúng một câu: PYZ server OK.",
+                        java.util.Collections.emptyList(),null);
+                    String preview=answer.length()>90?answer.substring(0,90):answer;
+                    runOnUiThread(()->{testRemote.setEnabled(true);toast("Kết nối thành công: "+preview);});
+                }catch(Throwable error){
+                    String message=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();
+                    runOnUiThread(()->{testRemote.setEnabled(true);toast("Kiểm tra thất bại: "+message);});
+                }
+            });
+        });
+        remote.addView(testRemote);space(remote,7);
         remote.addView(text(prefs.getString("remote_endpoint","").isEmpty()?"Chế độ hiện tại: GGUF local":"Chế độ hiện tại: PYZ self-hosted",11,ACCENT,false));
         content.addView(remote);space(content,12);
         content.addView(text("Khi dùng server, câu hỏi và ngữ cảnh sẽ được gửi tới endpoint bạn nhập. Chỉ cấu hình máy chủ bạn sở hữu hoặc tin cậy. Để trống endpoint để dùng GGUF offline.",11,MUTED,false));
