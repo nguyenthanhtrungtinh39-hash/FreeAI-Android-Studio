@@ -38,6 +38,7 @@ public class AgentOrchestratorTest {
         assertEquals("result-2", result.getOutputs().get(1).getContent());
         assertTrue(provider.prompts.get(0).contains("PROJECT MANAGER"));
         assertTrue(provider.prompts.get(1).contains("INDEPENDENT CODE REVIEWER"));
+        assertNotNull(result.getRunId());
     }
 
     @Test public void stopsPipelineWhenProviderFails() throws Exception {
@@ -78,7 +79,19 @@ public class AgentOrchestratorTest {
         }
     }
 
-    @Test public void honorsCancellationBeforeNextRole() throws Exception {
+    @Test public void rejectsNullRolesBeforeCallingProvider() throws Exception {
+        FakeProvider provider = new FakeProvider();
+        try {
+            new AgentOrchestrator(provider).run(
+                "Null role test", Arrays.asList(AgentRole.PLANNER, null), null, null);
+            fail("Expected null role rejection");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("null role"));
+            assertTrue(provider.prompts.isEmpty());
+        }
+    }
+
+    @Test public void honorsCancellationBeforeFirstRole() throws Exception {
         FakeProvider provider = new FakeProvider();
         AgentOrchestrator.Cancellation cancelled = new AgentOrchestrator.Cancellation() {
             @Override public boolean isCancellationRequested() { return true; }
@@ -92,6 +105,42 @@ public class AgentOrchestratorTest {
             fail("Expected cancellation");
         } catch (InterruptedException expected) {
             assertTrue(provider.prompts.isEmpty());
+        }
+    }
+
+    @Test public void discardsResponseWhenCancelledDuringInference() throws Exception {
+        final boolean[] cancelled = {false};
+        FakeProvider provider = new FakeProvider() {
+            @Override public String generate(String systemPrompt, List<ChatTurn> turns,
+                                             CancellationToken token) {
+                prompts.add(systemPrompt);
+                cancelled[0] = true;
+                return "late response";
+            }
+        };
+        AgentOrchestrator.Cancellation token = new AgentOrchestrator.Cancellation() {
+            @Override public boolean isCancellationRequested() { return cancelled[0]; }
+        };
+        final boolean[] completed = {false};
+        AgentOrchestrator.Listener listener = new AgentOrchestrator.Listener() {
+            @Override public void onAgentStarted(AgentRole role, int index, int total) { }
+            @Override public void onAgentCompleted(AgentRole role, String output) {
+                fail("Cancelled response must not be published");
+            }
+            @Override public void onPipelineCompleted(AgentOrchestrator.RunResult result) {
+                completed[0] = true;
+            }
+            @Override public void onError(AgentRole role, Exception error) {
+                fail("Cancellation is not a provider error");
+            }
+        };
+        try {
+            new AgentOrchestrator(provider).run(
+                "Cancel during inference", Arrays.asList(AgentRole.PLANNER), token, listener);
+            fail("Expected cancellation");
+        } catch (InterruptedException expected) {
+            assertFalse(completed[0]);
+            assertEquals(1, provider.prompts.size());
         }
     }
 }
