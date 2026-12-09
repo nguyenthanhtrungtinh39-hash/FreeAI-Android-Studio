@@ -70,7 +70,7 @@ public class MainActivity extends Activity {
         topBar.addView(mark,lp(34,34));
         LinearLayout brand=col();
         brand.addView(text("PyzAgent",16,FG,true));
-        brand.addView(text(LocalLlmBridge.isLoaded()?"Local model ready":"Local AI · Offline",10,MUTED,false));
+        brand.addView(text(!prefs.getString("remote_endpoint","").isEmpty()?"PYZ Self-hosted":"Local GGUF · Offline",10,MUTED,false));
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);
         bp.leftMargin=dp(10);topBar.addView(brand,bp);
         TextView menu=pill("⋯",FG);
@@ -203,15 +203,15 @@ public class MainActivity extends Activity {
         root.addView(composerDock);
     }
     void buildAgents(){
-        heading("Agent team","Sáu vai trò tuần tự, dùng chung model GGUF local.");
-        content.addView(text("Pipeline lấy yêu cầu gần nhất trong Chat, chạy từng vai trò bằng cùng một model trên điện thoại.",12,MUTED,false));space(content,10);
+        heading("Agent team","Sáu vai trò tuần tự, dùng chung backend PYZ đã chọn.");
+        content.addView(text("Pipeline lấy yêu cầu gần nhất trong Chat và chạy từng vai trò qua GGUF local hoặc máy chủ riêng đã cấu hình.",12,MUTED,false));space(content,10);
         Button run=button("Chạy Agent Pipeline  ▶",true);
         run.setOnClickListener(v->runAgentPipeline());content.addView(run);space(content,14);
         String[][] agents={{"◈","Planner","Phân tích yêu cầu, kiến trúc và chia task."},{"✧","UI Designer","Luồng màn hình, component và trải nghiệm."},{"⌘","Developer","Triển khai code và thay đổi nhiều file."},{"✓","Reviewer","Kiểm tra lỗi, bảo mật và chất lượng code."},{"⚡","Bug Fixer","Phân tích log và đề xuất bản sửa."},{"▣","Build Agent","Gradle, GitHub Actions và APK."}};
         for(String[] ag:agents){LinearLayout p=panel();LinearLayout r=row();r.addView(text(ag[0],22,ACCENT,true));
             LinearLayout c=col();c.addView(text(ag[1],15,FG,true));c.addView(text(ag[2],11,MUTED,false));
             LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(0,-2,1);q.leftMargin=dp(12);r.addView(c,q);r.addView(pill("ROLE",PURPLE));p.addView(r);content.addView(p);space(content,9);}
-        TextView note=text("Sáu vai trò chạy tuần tự bằng cùng model llama.cpp đang nạp trên máy. Mỗi vai trò nhận yêu cầu gốc cùng kết quả các vai trò trước và tạo báo cáo; pipeline chưa tự ghi nhiều tệp hoặc chạy Gradle.",11,MUTED,false);
+        TextView note=text("Sáu vai trò chạy tuần tự qua cùng backend đã chọn. Mỗi vai trò nhận yêu cầu gốc cùng kết quả các vai trò trước và tạo báo cáo; pipeline chưa tự ghi nhiều tệp hoặc chạy Gradle.",11,MUTED,false);
         content.addView(note);space(content,14);
         LinearLayout evolution=panel();evolution.addView(text("✦  PYZ EVOLUTION LAB",13,PURPLE,true));space(evolution,6);
         evolution.addView(text("Đánh giá cấu trúc workspace, tìm điểm yếu và tạo kế hoạch nâng cấp phiên bản có tiêu chí kiểm thử. Không tự ghi đè mã nguồn.",12,MUTED,false));space(evolution,10);
