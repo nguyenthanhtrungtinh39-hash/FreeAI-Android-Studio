@@ -10,13 +10,13 @@ Optional:
 from __future__ import annotations
 
 import hmac
-import math
 import os
 import threading
 import time
 import uuid
 from collections import deque
 from contextlib import asynccontextmanager
+from math import ceil
 from typing import Literal, Protocol
 
 from fastapi import Depends, FastAPI, HTTPException, status
@@ -57,7 +57,7 @@ class Runtime(Protocol):
 
 
 class SlidingWindowRateLimiter:
-    """Thread-safe process-local limiter for the gateway's single configured token."""
+    """Thread-safe process-local limiter for the gateway's configured bearer token."""
 
     def __init__(self, limit: int, window_seconds: int):
         if limit < 1 or window_seconds < 1:
@@ -74,9 +74,18 @@ class SlidingWindowRateLimiter:
                 self._timestamps.popleft()
             if len(self._timestamps) >= self.limit:
                 wait = self.window_seconds - (now - self._timestamps[0])
-                return max(1, math.ceil(wait))
+                return max(1, ceil(wait))
             self._timestamps.append(now)
             return None
+
+
+def configured_token_cap() -> int:
+    """Parse and clamp the environment cap so bad config cannot create invalid generation args."""
+    try:
+        value = int(os.getenv("PYZ_MAX_NEW_TOKENS", "512"))
+    except (TypeError, ValueError):
+        value = 512
+    return max(1, min(value, 1024))
 
 
 class TransformersRuntime:
@@ -168,7 +177,7 @@ def create_app(
             active_runtime.load()
         yield
 
-    app = FastAPI(title="PYZ Gateway", version="0.2.0", lifespan=lifespan)
+    app = FastAPI(title="PYZ Gateway", version="0.2.1", lifespan=lifespan)
 
     def require_bearer(
         credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
@@ -206,7 +215,6 @@ def create_app(
             raise HTTPException(status_code=404, detail="Model is not enabled")
         if active_runtime is None or not active_runtime.loaded:
             raise HTTPException(status_code=503, detail="Model is not ready")
-        cap = min(int(os.getenv("PYZ_MAX_NEW_TOKENS", "512")), 1024)
         if not inference_slots.acquire(blocking=False):
             raise HTTPException(
                 status_code=503,
@@ -217,7 +225,7 @@ def create_app(
             try:
                 answer = active_runtime.generate(
                     [message.model_dump() for message in request.messages],
-                    min(request.max_tokens, cap),
+                    min(request.max_tokens, configured_token_cap()),
                     request.temperature,
                 )
             except Exception as exc:
