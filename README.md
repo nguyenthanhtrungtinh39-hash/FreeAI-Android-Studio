@@ -17,6 +17,8 @@ Chi tiết và các cổng phát hành nằm trong:
 - [Lộ trình kỹ thuật](docs/ROADMAP.md)
 - [Quy trình benchmark](docs/BENCHMARK_PROTOCOL.md)
 - [Mẫu Model Card](docs/MODEL_CARD_TEMPLATE.md)
+- [PYZ Training Lab](training/README.md)
+- [PYZ Dataset Card](training/DATASET_CARD.md)
 
 ## Trạng thái ứng dụng Android 0.8
 
