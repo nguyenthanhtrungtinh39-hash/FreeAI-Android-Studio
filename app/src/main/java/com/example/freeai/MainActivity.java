@@ -382,25 +382,45 @@ public class MainActivity extends Activity {
         dialog.show();
     }
     void buildModels(){
-        heading("Local model","AI chạy trực tiếp trên điện thoại · Không API key.");
-        LinearLayout p=panel();p.addView(text("MODEL GGUF",15,FG,true));space(p,7);
+        heading("Model & Runtime","Chọn GGUF offline hoặc máy chủ PYZ tự quản lý.");
+        LinearLayout p=panel();p.addView(text("MODEL GGUF · OFFLINE",15,FG,true));space(p,7);
         String path=prefs.getString("local_model_path","");
         File current=path.isEmpty()?null:new File(path);
         boolean available=current!=null&&current.isFile();
-        p.addView(text(available?"Đã nhập: "+current.getName():"Chưa có model GGUF. Chọn tệp .gguf từ điện thoại.",12,available?ACCENT:MUTED,false));
+        p.addView(text(available?"Đã nhập: "+current.getName():"Chưa có model GGUF.",12,available?ACCENT:MUTED,false));
         space(p,10);
         Button choose=button("＋ Nhập model GGUF",true);choose.setOnClickListener(v->pickModel());p.addView(choose);space(p,8);
         Button load=button("Nạp model vào bộ nhớ",false);load.setEnabled(available);
         load.setOnClickListener(v->loadLocalModel(path));p.addView(load);space(p,8);
         Button unload=button("Giải phóng bộ nhớ model",false);
         unload.setOnClickListener(v->aiExecutor.execute(()->{
-            try{LocalLlmBridge.unload();runOnUiThread(()->toast("Đã giải phóng model khỏi RAM"));}
+            try{LocalLlmBridge.unload();runOnUiThread(()->toast("Đã giải phóng bộ nhớ model"));}
             catch(Exception e){runOnUiThread(()->toast("Không thể giải phóng: "+e.getMessage()));}
         }));p.addView(unload);content.addView(p);space(content,12);
-        LinearLayout info=panel();info.addView(text("LƯU Ý THIẾT BỊ",14,FG,true));space(info,6);
-        info.addView(text("Runtime llama.cpp CPU chạy offline, không gửi hội thoại lên máy chủ. Model không nằm trong APK; bạn tự nhập tệp GGUF. Bản runtime hiện hỗ trợ ARM64 và Android 7.0 trở lên. Model càng lớn càng cần nhiều RAM và dung lượng trống. Hãy bắt đầu bằng model nhỏ 0.5B–1.5B, Q4; đóng ứng dụng nặng trước khi nạp.",12,MUTED,false));
+
+        LinearLayout info=panel();info.addView(text("VÌ SAO GGUF CHẬM?",14,FG,true));space(info,6);
+        info.addView(text("Runtime hiện tại chạy CPU-only, 2 luồng, context 1024 và GPU layers 0. Model lớn hoặc RAM trống thấp sẽ làm tốc độ giảm và máy nóng. Model nhỏ 0.5B–1.5B Q4 giảm tải nhưng không biến điện thoại thành máy chủ AI mạnh.",12,MUTED,false));
         content.addView(info);space(content,12);
-        content.addView(text("Không có ChatGPT / Claude / Gemini / DeepSeek API key hoặc kết nối cloud bắt buộc. Agent chuyên môn sẽ dùng chung model local này.",11,ACCENT,false));
+
+        LinearLayout remote=panel();
+        remote.addView(text("PYZ SELF-HOSTED SERVER",15,FG,true));space(remote,6);
+        remote.addView(text("Chuyển suy luận sang máy chủ do bạn kiểm soát. Máy chủ cần API tương thích OpenAI Chat Completions qua HTTPS. Không cần API key nhà cung cấp AI; máy chủ vẫn cần GPU/CPU và chi phí vận hành.",11,MUTED,false));space(remote,9);
+        EditText endpointInput=edit("https://server-cua-ban/v1/chat/completions",2);
+        endpointInput.setText(prefs.getString("remote_endpoint",""));remote.addView(endpointInput);space(remote,7);
+        EditText modelInput=edit("Tên model trên server",1);
+        modelInput.setText(prefs.getString("remote_model","pyz"));remote.addView(modelInput);space(remote,8);
+        Button saveRemote=button("Lưu cấu hình server",true);
+        saveRemote.setOnClickListener(v->{
+            String endpoint=endpointInput.getText().toString().trim();
+            String modelName=modelInput.getText().toString().trim();
+            if(!endpoint.isEmpty()&&!endpoint.startsWith("https://")){toast("Endpoint phải dùng HTTPS");return;}
+            prefs.edit().putString("remote_endpoint",endpoint).putString("remote_model",modelName).apply();
+            toast(endpoint.isEmpty()?"Đã tắt server, quay về GGUF local":"Đã lưu server PYZ");showApp();
+        });
+        remote.addView(saveRemote);space(remote,7);
+        remote.addView(text(prefs.getString("remote_endpoint","").isEmpty()?"Chế độ hiện tại: GGUF local":"Chế độ hiện tại: PYZ self-hosted",11,ACCENT,false));
+        content.addView(remote);space(content,12);
+        content.addView(text("Khi dùng server, câu hỏi và ngữ cảnh sẽ được gửi tới endpoint bạn nhập. Chỉ cấu hình máy chủ bạn sở hữu hoặc tin cậy. Để trống endpoint để dùng GGUF offline.",11,MUTED,false));
     }
     void pickModel(){
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");startActivityForResult(i,42);
