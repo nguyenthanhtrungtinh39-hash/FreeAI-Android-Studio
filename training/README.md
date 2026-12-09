@@ -1,18 +1,20 @@
 # PYZ Training Lab (v1)
 
-This folder adds a reproducible, API-key-optional supervised fine-tuning (SFT) pipeline for PYZ's **general reasoning and software-engineering scope**. It does not contain safety-policy training material; that work is owned separately by the collaborator designated by the project owner.
+This folder contains a reproducible, API-key-optional supervised fine-tuning (SFT) and evaluation workflow for PYZ's general reasoning and software-engineering scope. It does not contain safety-policy training material; that work is owned separately by the collaborator designated by the project owner.
 
 ## What this is — and is not
 
 - It fine-tunes an existing, locally accessible or public Hugging Face causal language model using LoRA adapters.
-- It does **not** train a foundation model from scratch and does not create new base-model weights.
+- It does **not** train a foundation model from scratch or create new base-model weights.
 - It does not call paid model APIs. Public model downloads normally need no API key; gated repositories may require their own access approval.
-- The Android app does not train the model. Training needs a compatible computer/GPU environment. A phone is suitable for inference with small quantized models, not practical large-scale training.
+- The Android app does not train the model. Training needs a compatible computer/GPU environment. A phone is suitable for inference with small models, not practical large-scale training.
 - Never describe an adapter as an independently trained PYZ foundation model.
 
-## Scope
+## Scope and data quality
 
-The starter dataset covers programming, debugging, Android/Gradle, algorithms, math, logic, technical explanation, and problem decomposition. Examples teach concise explanations and verifiable solutions, not private hidden chain-of-thought. Add only data you have rights to use; remove secrets, personal data, copyrighted dumps, and unverified answers.
+The starter SFT dataset is intentionally small and experimental. It covers programming, debugging, Android/Gradle, algorithms, math, logic, technical explanation, and problem decomposition. It is not sufficient to establish broad model capability or parity with commercial assistants. Add only data with documented provenance and compatible licenses; exclude secrets, personal data, copyrighted dumps, and unverified answers.
+
+The held-out benchmark currently contains 15 authored tasks across algorithms, debugging, Android, Kotlin, backend, security engineering, concurrency, testing, reliability, multi-agent synthesis, and retrieval. It is a smoke-test/evaluation starter, not a statistically representative benchmark. Its rubric is human-scored; generated answers do not receive an automatic capability score.
 
 ## Setup
 
@@ -20,13 +22,11 @@ Python 3.10+ recommended. Create a virtual environment, then:
 
 ```bash
 python -m venv .venv
-# Linux/macOS
 source .venv/bin/activate
-# Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r training/requirements.txt
 ```
 
-Install a PyTorch build appropriate for the training machine from the official PyTorch selector before installing the remaining packages if the default package does not match its CUDA/ROCm hardware.
+Install a PyTorch build appropriate for the training machine before installing the remaining packages if the default package does not match its CUDA/ROCm hardware.
 
 ## Validate data
 
@@ -34,9 +34,10 @@ From repository root:
 
 ```bash
 python training/validate_dataset.py --train training/data/train.jsonl --validation training/data/validation.jsonl
+python training/validate_benchmark.py --benchmark training/data/benchmark.jsonl
 ```
 
-Each line is one JSON object with a `messages` array. Allowed roles are `system`, `user`, and `assistant`; each message has non-empty `content`. Every record must end with an assistant message. Keep one conversation per line.
+The benchmark validator checks JSONL syntax, unique IDs/prompts, categories, and non-empty rubric criteria. These checks do not verify factual correctness, data provenance, licensing, or rubric fairness.
 
 ## Train a LoRA adapter
 
@@ -52,7 +53,7 @@ python training/train_lora.py \
   --max-length 2048
 ```
 
-The model name above is an example, not a claim that it is the best model or that it has been downloaded. Use a local model directory instead if internet access is unavailable. The script saves an adapter and tokenizer; it does not overwrite the base model. Training cost and feasible batch size depend on GPU memory. Start with a small batch and verify a short run before scaling.
+The model name above is an example, not a claim that it is the best model or has been downloaded. Training cost and feasible batch size depend on available GPU memory. Start with a short smoke run before scaling.
 
 ## Evaluate
 
@@ -64,22 +65,16 @@ python training/run_benchmark.py \
   --output runs/pyz-coder-lora-v1/benchmark-results.jsonl
 ```
 
-Benchmark outputs are **model responses**, not an automatic proof of quality. Review them against each task's rubric. Compare base and adapter using the same prompts, decoding settings, hardware, and evaluator. Do not publish a score until the complete evaluation set and scoring procedure are documented.
+Compare base and adapter using the same prompts, decoding settings, hardware, and evaluator. Score each rubric criterion consistently, preferably with blind review. Record model and adapter revisions, dataset hashes, hardware, package versions, and evaluation settings. Do not publish a score until the full evaluation procedure and results are reproducible.
 
-## Versioning and promotion gates
+## Promotion gates
 
 1. Validate dataset syntax and review provenance/licensing.
 2. Freeze a dataset version and record its SHA-256.
-3. Run a short training smoke test, then full training.
-4. Keep the base model, adapter, tokenizer, training arguments, package versions, and logs together.
+3. Run a training smoke test, then full training on suitable hardware.
+4. Preserve base model, adapter, tokenizer, arguments, package versions, and logs.
 5. Run held-out benchmark and regression checks against the base model.
 6. Promote only if measured results improve without unacceptable regressions.
-7. Export/convert to GGUF separately and test with the Android runtime; adapter training does not automatically create a compatible GGUF.
+7. Export/convert separately and test compatibility with the intended inference runtime.
 
-## Data format example
-
-```json
-{"messages":[{"role":"user","content":"Explain why this loop is O(n)."},{"role":"assistant","content":"It visits each of the n elements once, doing constant work per element, so the total work grows linearly: O(n)."}]}
-```
-
-Do not put credentials, private user chats, or hidden reasoning traces in the dataset.
+No actual PYZ fine-tuning has been completed yet. CI validates source and dataset structure; it does not train weights or prove model quality.
