@@ -58,7 +58,7 @@ PYZ Intelligence Core
 - `GET /v1/models`: only models explicitly enabled by the deployment.
 - Future: `POST /v1/responses` for tool/event streaming; `POST /v1/embeddings`; file upload and job APIs.
 
-The Android app currently supports a configured HTTPS Chat Completions endpoint. It does not yet support server authentication tokens, streaming, tool-call payloads, vision payloads, or endpoint health checks. Do not expose an unauthenticated inference server to the public Internet. Until authentication is implemented in both client and server, use only a private/trusted network endpoint.
+The Android app supports a configured HTTPS Chat Completions endpoint and bearer-token authentication; the token is encrypted at rest with Android Keystore. The initial FastAPI gateway prototype validates bearer tokens, enforces a model alias allow-list, limits message sizes and output tokens, and exposes a minimal readiness endpoint. It still does not support streaming, tool-call payloads, vision payloads, or embeddings. The gateway has no per-user quotas/rate limiting yet and is not hardened for public production. Deploy only behind trusted HTTPS and restricted network access until those controls are implemented.
 
 ## Agent execution contract
 
