@@ -27,11 +27,12 @@ public final class AgentTaskGraph {
             if (dependencies == null) throw new IllegalArgumentException("Task dependencies are required");
             this.id = id.trim();
             this.role = role;
-            List<String> copy = new ArrayList<>(dependencies);
-            for (String dependency : copy) {
+            List<String> copy = new ArrayList<>();
+            for (String dependency : dependencies) {
                 if (dependency == null || dependency.trim().isEmpty()) {
                     throw new IllegalArgumentException("Task dependency id is empty");
                 }
+                copy.add(dependency.trim());
             }
             if (copy.size() != new java.util.HashSet<>(copy).size()) {
                 throw new IllegalArgumentException("Task contains duplicate dependencies: " + this.id);
