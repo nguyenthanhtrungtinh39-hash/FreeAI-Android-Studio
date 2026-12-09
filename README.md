@@ -2,7 +2,7 @@
 
 PyzAgent là ứng dụng Android workspace/điều khiển AI của dự án PYZ. Mục tiêu dài hạn là nghiên cứu và phát triển một mô hình AI độc lập mang bản sắc PYZ, có năng lực suy luận và lập trình được đánh giá công khai.
 
-> **Trạng thái trung thực:** phiên bản 0.8 hiện là ứng dụng Android dùng model GGUF do người dùng cung cấp. Dự án **chưa có foundation model riêng, chưa có bộ trọng số PYZ tự huấn luyện và chưa phải đối thủ đã được benchmark của Claude/GPT**. Tên PYZ là định hướng dự án, không phải tuyên bố về năng lực mô hình hiện tại.
+> **Trạng thái trung thực:** phiên bản 0.8 hiện là ứng dụng Android dùng model GGUF do người dùng cung cấp hoặc endpoint server tự quản lý. Dự án **chưa có foundation model riêng, chưa có bộ trọng số PYZ tự huấn luyện và chưa phải đối thủ đã được benchmark của Claude/GPT**. Tên PYZ là định hướng dự án, không phải tuyên bố về năng lực mô hình hiện tại.
 
 ## Năm nguyên tắc phát triển
 
@@ -26,9 +26,9 @@ Chi tiết và các cổng phát hành nằm trong:
 ## Trạng thái ứng dụng Android 0.8
 
 - **Chat:** hội thoại với model GGUF được nạp trên thiết bị; có chế độ Ask / Code / Plan và lưu lịch sử.
-- **Agents:** Planner, UI Designer, Developer, Reviewer, Bug Fixer và Build Agent chạy tuần tự qua cùng một model provider. Đây là các vai trò prompt, không phải sáu foundation model độc lập.
+- **Agents:** Planner, UI Designer, Developer, Reviewer, Bug Fixer và Build Agent. Pipeline cũ vẫn chạy tuần tự; lõi mới hỗ trợ task graph có dependency, kiểm tra chu trình và chỉ truyền kết quả của task phụ thuộc. Các vai trò vẫn là prompt chạy qua cùng provider, chưa phải các foundation model độc lập và chưa chạy song song.
 - **Files:** nhập ZIP dự án, đọc tệp văn bản, xem trước đề xuất thay thế một tệp và xác nhận trước khi lưu; có sao lưu.
-- **Models:** có thể chọn GGUF local hoặc endpoint HTTPS tự quản lý tương thích OpenAI Chat Completions. Client đã hỗ trợ bearer token và lưu token mã hóa bằng Android Keystore. Repository có gateway Transformers/PyTorch prototype, nhưng chưa có server PYZ được triển khai sẵn.
+- **Models:** có thể chọn GGUF local hoặc endpoint HTTPS tự quản lý tương thích OpenAI Chat Completions. Client hỗ trợ bearer token và lưu token mã hóa bằng Android Keystore. Repository có gateway Transformers/PyTorch prototype, nhưng chưa có server PYZ được triển khai sẵn.
 - **Evolution Lab:** phân tích workspace và tạo báo cáo đề xuất. Hiện chưa tự sửa nhiều tệp, tự chạy Gradle, tự phát hành hay tự nâng cấp ứng dụng.
 
 ## Runtime hiện tại
@@ -46,7 +46,7 @@ Chi tiết và các cổng phát hành nằm trong:
 
 ## Định hướng kiến trúc
 
-Ứng dụng Android có ranh giới provider để chuyển giữa local GGUF và endpoint HTTPS. Client hỗ trợ bearer token, lưu bằng Android Keystore; server prototype có xác thực bearer, model allow-list và giới hạn request. Chưa có server PYZ được triển khai sẵn, streaming, tool-call protocol, RAG hoặc runtime vLLM. Gateway hiện là prototype, chưa có rate limit/quota theo người dùng và chưa đủ điều kiện public production. Xem [kiến trúc v2](docs/PYZ_ARCHITECTURE_V2.md) và [chiến lược compute miễn phí](docs/FREE_COMPUTE_STRATEGY.md).
+Ứng dụng Android có ranh giới provider để chuyển giữa local GGUF và endpoint HTTPS. Client hỗ trợ bearer token, lưu bằng Android Keystore; server prototype có xác thực bearer, model allow-list, giới hạn request theo cửa sổ thời gian và giới hạn số lượt inference đồng thời trong một process. Bộ giới hạn hiện chỉ dùng bộ nhớ process và một bearer token cấu hình chung; chưa phối hợp giữa nhiều worker, chưa có quota theo người dùng. Gateway chưa có streaming, tool-call protocol, RAG hoặc runtime vLLM và chưa đủ điều kiện public production. Xem [kiến trúc v2](docs/PYZ_ARCHITECTURE_V2.md) và [chiến lược compute miễn phí](docs/FREE_COMPUTE_STRATEGY.md).
 
 Không sử dụng API key hoặc dịch vụ suy luận trả phí của nhà cung cấp AI bên ngoài làm lõi sản phẩm. Hạ tầng máy chủ tự vận hành vẫn cần GPU/CPU, lưu trữ, điện và chi phí vận hành; “không API key” không đồng nghĩa “không tốn tài nguyên”.
 
