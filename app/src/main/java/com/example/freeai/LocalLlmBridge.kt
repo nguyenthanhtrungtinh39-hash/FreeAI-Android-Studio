@@ -38,15 +38,22 @@ object LocalLlmBridge {
 
     @JvmStatic
     @Synchronized
-    fun generate(prompt: String): String {
+    fun generate(prompt: String): String = generateWithSystemPrompt(
+        "Bạn là PyzAgent, trợ lý AI lập trình chạy hoàn toàn trên thiết bị. Trả lời bằng tiếng Việt khi người dùng dùng tiếng Việt. Không bịa việc đã làm. Với yêu cầu code, nêu rõ file, thay đổi và cách kiểm thử.",
+        prompt
+    )
+
+    @JvmStatic
+    @Synchronized
+    fun generateWithSystemPrompt(systemPrompt: String, prompt: String): String {
         val model = loadedModel ?: throw IllegalStateException("Chưa nạp model GGUF")
         if (!model.isLoaded) throw IllegalStateException("Model đã được giải phóng")
         return runBlocking {
             val result = Llama.complete(
                 model = model,
                 prompt = prompt,
-                systemPrompt = "Bạn là PyzAgent, trợ lý AI lập trình chạy hoàn toàn trên thiết bị. Trả lời bằng tiếng Việt khi người dùng dùng tiếng Việt. Không bịa việc đã làm. Với yêu cầu code, nêu rõ file, thay đổi và cách kiểm thử.",
-                maxTokens = 384
+                systemPrompt = systemPrompt,
+                maxTokens = 256
             )
             result.text.trim()
         }
