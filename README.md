@@ -19,13 +19,16 @@ Chi tiết và các cổng phát hành nằm trong:
 - [Mẫu Model Card](docs/MODEL_CARD_TEMPLATE.md)
 - [PYZ Training Lab](training/README.md)
 - [PYZ Dataset Card](training/DATASET_CARD.md)
+- [Kiến trúc PYZ v2](docs/PYZ_ARCHITECTURE_V2.md)
+- [Chiến lược tài nguyên miễn phí](docs/FREE_COMPUTE_STRATEGY.md)
+- [Ranh giới triển khai server](server/README.md)
 
 ## Trạng thái ứng dụng Android 0.8
 
 - **Chat:** hội thoại với model GGUF được nạp trên thiết bị; có chế độ Ask / Code / Plan và lưu lịch sử.
 - **Agents:** Planner, UI Designer, Developer, Reviewer, Bug Fixer và Build Agent chạy tuần tự qua cùng một model provider. Đây là các vai trò prompt, không phải sáu foundation model độc lập.
 - **Files:** nhập ZIP dự án, đọc tệp văn bản, xem trước đề xuất thay thế một tệp và xác nhận trước khi lưu; có sao lưu.
-- **Models:** nhập, nạp và giải phóng model GGUF.
+- **Models:** có thể chọn GGUF local hoặc cấu hình endpoint HTTPS tương thích OpenAI Chat Completions do người dùng tự quản lý. Chế độ server không cần API key nhà cung cấp AI; hiện chưa có server PYZ được triển khai sẵn.
 - **Evolution Lab:** phân tích workspace và tạo báo cáo đề xuất. Hiện chưa tự sửa nhiều tệp, tự chạy Gradle, tự phát hành hay tự nâng cấp ứng dụng.
 
 ## Runtime hiện tại
@@ -33,16 +36,17 @@ Chi tiết và các cổng phát hành nằm trong:
 - Android native Java + Kotlin bridge.
 - AGP 8.7.3, Gradle 8.9, JDK 17.
 - compileSdk 35, targetSdk 35, minSdk 24.
-- Runtime: `dev.ffmpegkit-maintained:llama-android:0.1.1`, suy luận GGUF trên CPU/NEON.
+- Runtime local tùy chọn: `dev.ffmpegkit-maintained:llama-android:0.1.1`, suy luận GGUF trên CPU/NEON.
+- Runtime server tùy chọn: provider HTTPS tương thích `/v1/chat/completions`, phản hồi không streaming.
 - Cấu hình bridge hiện tại: context 1024, 2 luồng CPU, GPU layers 0, tối đa 96 token đầu ra.
-- Không có GPU acceleration trong cấu hình runtime này.
+- Không có GPU acceleration trong cấu hình local hiện tại. Chế độ server chỉ hoạt động khi người dùng tự triển khai endpoint tương thích.
 - Người dùng tự chọn model GGUF; model không được đóng gói trong APK.
 - Không cần API key nhà cung cấp AI và prompt không được chuyển tới API AI bên ngoài trong luồng local hiện tại.
 - Hiệu năng phụ thuộc model, RAM, CPU, nhiệt độ và thiết bị. Chưa có benchmark đa thiết bị đủ để đưa ra cam kết tốc độ.
 
 ## Định hướng kiến trúc
 
-Ứng dụng Android sẽ dần trở thành **client/workspace**; phần suy luận PYZ dài hạn được thiết kế để chạy trên hạ tầng máy chủ do dự án kiểm soát, thay vì yêu cầu người dùng chạy model lớn trên điện thoại. Việc chuyển đổi chỉ được thực hiện sau khi có thiết kế API, xác thực, bảo mật dữ liệu, giới hạn tài nguyên, quan sát hệ thống và một model server có thể triển khai.
+Ứng dụng Android đang có ranh giới provider để chuyển giữa local GGUF và endpoint HTTPS tương thích OpenAI Chat Completions. Mục tiêu dài hạn là **client/workspace + server-first inference**. Chưa có server PYZ được triển khai sẵn; chưa có xác thực token ở client/server, streaming, tool-call protocol hoặc runtime Transformers/vLLM tích hợp. Không công khai endpoint chưa xác thực. Xem [kiến trúc v2](docs/PYZ_ARCHITECTURE_V2.md) và [chiến lược compute miễn phí](docs/FREE_COMPUTE_STRATEGY.md).
 
 Không sử dụng API key hoặc dịch vụ suy luận trả phí của nhà cung cấp AI bên ngoài làm lõi sản phẩm. Hạ tầng máy chủ tự vận hành vẫn cần GPU/CPU, lưu trữ, điện và chi phí vận hành; “không API key” không đồng nghĩa “không tốn tài nguyên”.
 
