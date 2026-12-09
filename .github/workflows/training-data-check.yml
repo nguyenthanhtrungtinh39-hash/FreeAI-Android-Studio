@@ -31,17 +31,5 @@ jobs:
           python training/validate_dataset.py \
             --train training/data/train.jsonl \
             --validation training/data/validation.jsonl
-      - name: Validate benchmark JSONL
-        run: |
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          path = Path("training/data/benchmark.jsonl")
-          rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
-          assert rows, "benchmark must not be empty"
-          ids = [row["id"] for row in rows]
-          assert len(ids) == len(set(ids)), "benchmark IDs must be unique"
-          for row in rows:
-              assert row.get("prompt") and isinstance(row.get("rubric"), list)
-          print(f"Benchmark JSONL OK: {len(rows)} tasks")
-          PY
+      - name: Validate benchmark schema
+        run: python training/validate_benchmark.py --benchmark training/data/benchmark.jsonl
