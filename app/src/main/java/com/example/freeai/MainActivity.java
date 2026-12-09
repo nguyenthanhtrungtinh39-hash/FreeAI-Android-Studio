@@ -12,6 +12,10 @@ import android.view.View;
 import android.widget.*;
 import java.io.*;
 import java.util.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import android.database.Cursor;
+import android.provider.OpenableColumns;
 
 public class MainActivity extends Activity {
     private final int BG=Color.rgb(10,12,16), PANEL=Color.rgb(19,22,29), PANEL2=Color.rgb(27,31,40);
@@ -20,12 +24,9 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private LinearLayout root, content, topBar;
     private EditText composer;
-    private Spinner modelPicker;
     private TextView status;
+    private final ExecutorService aiExecutor=Executors.newSingleThreadExecutor();
     private String activeTab="Chat", mode="Code", attachedName="";
-    private final String[] models={"ChatGPT","Gemini","Claude","DeepSeek"};
-    private final String[] urls={"https://chatgpt.com/","https://gemini.google.com/","https://claude.ai/","https://chat.deepseek.com/"};
-    private final String[] pkgs={"com.openai.chatgpt","com.google.android.apps.bard","com.anthropic.claude","com.deepseek.chat"};
 
     int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     GradientDrawable shape(int color,int radius,int stroke){
@@ -117,10 +118,7 @@ public class MainActivity extends Activity {
         compose.addView(composer,lp(-1,-2));space(compose,10);
         LinearLayout tools=row();
         Button attach=button("＋ File",false);attach.setOnClickListener(v->pickFile());tools.addView(attach);
-        modelPicker=new Spinner(this);ArrayAdapter<String>a=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,models);
-        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);modelPicker.setAdapter(a);
-        int selected=prefs.getInt("model",0);modelPicker.setSelection(selected);
-        LinearLayout.LayoutParams sp=new LinearLayout.LayoutParams(0,dp(46),1);sp.leftMargin=dp(6);tools.addView(modelPicker,sp);
+        TextView local=pill("LOCAL AI · OFFLINE",ACCENT);tools.addView(local,new LinearLayout.LayoutParams(0,dp(46),1));
         Button send=button("Gửi  ↑",true);LinearLayout.LayoutParams sb=lp(-2,46);sb.leftMargin=dp(6);tools.addView(send,sb);
         send.setOnClickListener(v->sendToModel());
         compose.addView(tools);content.addView(compose);space(content,12);
@@ -148,13 +146,60 @@ public class MainActivity extends Activity {
         content.addView(text("GitHub workspace, duyệt repository, diff và thao tác file trực tiếp sẽ được tích hợp theo từng phần; hiện chưa có kết nối repository trong app.",11,MUTED,false));
     }
     void buildModels(){
-        heading("Model center","Chọn nhà cung cấp AI cho phiên làm việc.");
-        LinearLayout p=panel();p.addView(text("MODEL HANDOFF",15,FG,true));space(p,6);
-        p.addView(text("Các lựa chọn dưới đây mở dịch vụ tương ứng. Đây chưa phải kết nối API trực tiếp hoặc model local.",11,MUTED,false));space(p,12);
-        for(int i=0;i<models.length;i++){final int ix=i;Button b=button(models[i]+"  ↗",false);b.setOnClickListener(v->{prefs.edit().putInt("model",ix).apply();openModel(ix,buildPrompt("Mở dịch vụ AI"));});p.addView(b);space(p,7);}
-        content.addView(p);space(content,12);
-        LinearLayout local=panel();local.addView(text("LOCAL MODEL",15,FG,true));space(local,6);
-        local.addView(text("Chưa tích hợp engine GGUF/llama.cpp. Khi có runtime tương thích Android và kiểm thử RAM/ABI, mục này sẽ cho phép nhập model chạy offline, không cần API key.",12,MUTED,false));content.addView(local);
+        heading("Local model","AI chạy trực tiếp trên điện thoại · Không API key.");
+        LinearLayout p=panel();p.addView(text("MODEL GGUF",15,FG,true));space(p,7);
+        String path=prefs.getString("local_model_path","");
+        File current=path.isEmpty()?null:new File(path);
+        boolean available=current!=null&&current.isFile();
+        p.addView(text(available?"Đã nhập: "+current.getName():"Chưa có model GGUF. Chọn tệp .gguf từ điện thoại.",12,available?ACCENT:MUTED,false));
+        space(p,10);
+        Button choose=button("＋ Nhập model GGUF",true);choose.setOnClickListener(v->pickModel());p.addView(choose);space(p,8);
+        Button load=button("Nạp model vào bộ nhớ",false);load.setEnabled(available);
+        load.setOnClickListener(v->loadLocalModel(path));p.addView(load);space(p,8);
+        Button unload=button("Giải phóng bộ nhớ model",false);
+        unload.setOnClickListener(v->aiExecutor.execute(()->{
+            try{LocalLlmBridge.unload();runOnUiThread(()->toast("Đã giải phóng model khỏi RAM"));}
+            catch(Exception e){runOnUiThread(()->toast("Không thể giải phóng: "+e.getMessage()));}
+        }));p.addView(unload);content.addView(p);space(content,12);
+        LinearLayout info=panel();info.addView(text("LƯU Ý THIẾT BỊ",14,FG,true));space(info,6);
+        info.addView(text("Runtime llama.cpp CPU chạy offline, không gửi hội thoại lên máy chủ. Model không nằm trong APK; bạn tự nhập tệp GGUF. Bản runtime hiện hỗ trợ ARM64 và Android 7.0 trở lên. Model càng lớn càng cần nhiều RAM và dung lượng trống. Hãy bắt đầu bằng model nhỏ 0.5B–1.5B, Q4; đóng ứng dụng nặng trước khi nạp.",12,MUTED,false));
+        content.addView(info);space(content,12);
+        content.addView(text("Không có ChatGPT / Claude / Gemini / DeepSeek API key hoặc kết nối cloud bắt buộc. Agent chuyên môn sẽ dùng chung model local này.",11,ACCENT,false));
+    }
+    void pickModel(){
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");startActivityForResult(i,42);
+    }
+    String getDisplayName(Uri uri){
+        Cursor c=null;
+        try{c=getContentResolver().query(uri,null,null,null,null);if(c!=null&&c.moveToFirst()){
+            int ix=c.getColumnIndex(OpenableColumns.DISPLAY_NAME);if(ix>=0)return c.getString(ix);
+        }}catch(Exception ignored){}finally{if(c!=null)c.close();}
+        String last=uri.getLastPathSegment();return last==null?"model.gguf":last;
+    }
+    void importModel(Uri uri){
+        String name=getDisplayName(uri);
+        if(!name.toLowerCase(Locale.ROOT).endsWith(".gguf")){toast("Chỉ hỗ trợ tệp .gguf");return;}
+        toast("Đang nhập model, vui lòng chờ…");
+        aiExecutor.execute(()->{
+            try{
+                File dir=getExternalFilesDir("models");if(dir==null)dir=new File(getFilesDir(),"models");
+                if(!dir.exists()&&!dir.mkdirs())throw new IOException("Không tạo được thư mục model");
+                String safe=name.replaceAll("[^A-Za-z0-9._-]","_");File target=new File(dir,safe);
+                try(InputStream in=getContentResolver().openInputStream(uri);OutputStream out=new BufferedOutputStream(new FileOutputStream(target))){
+                    if(in==null)throw new IOException("Không đọc được tệp đã chọn");
+                    byte[] buffer=new byte[1024*1024];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+                }
+                prefs.edit().putString("local_model_path",target.getAbsolutePath()).apply();
+                runOnUiThread(()->{toast("Đã nhập model: "+safe);showApp();});
+            }catch(Exception e){runOnUiThread(()->toast("Nhập model lỗi: "+e.getMessage()));}
+        });
+    }
+    void loadLocalModel(String path){
+        toast("Đang nạp model vào RAM…");
+        aiExecutor.execute(()->{
+            try{LocalLlmBridge.loadModel(path);runOnUiThread(()->{toast("Model đã sẵn sàng chạy offline");showApp();});}
+            catch(Throwable e){runOnUiThread(()->toast("Nạp model thất bại: "+e.getMessage()));}
+        });
     }
     String buildPrompt(String user){
         String context="Bạn là trợ lý coding trong PyzAgent. Làm rõ yêu cầu, không bịa việc đã thực hiện. Ưu tiên Android Java minSdk 23. Khi đề xuất sửa code, nêu file, patch và cách kiểm thử.\nChế độ: "+mode+"\nDự án: "+prefs.getString("project","Untitled project")+"\n";
@@ -164,19 +209,26 @@ public class MainActivity extends Activity {
         return context+"YÊU CẦU NGƯỜI DÙNG:\n"+user;
     }
     void sendToModel(){
-        String message=composer.getText().toString().trim();if(message.isEmpty()){toast("Nhập yêu cầu trước đã");return;}
+        String message=composer.getText().toString().trim();
+        if(message.isEmpty()){toast("Nhập yêu cầu trước đã");return;}
+        String path=prefs.getString("local_model_path","");
+        if(path.isEmpty()||!new File(path).isFile()){toast("Hãy nhập model GGUF trong mục Models trước");return;}
+        if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model trong mục Models trước");return;}
         String history=prefs.getString("chat_history","");
-        history+=(history.isEmpty()?"":"\n\n")+"YOU  ·  "+message;
+        history+=(history.isEmpty()?"":"\\n\\n")+"YOU  ·  "+message;
+        if(history.length()>10000)history=history.substring(history.length()-10000);
         prefs.edit().putString("chat_history",history).apply();
-        int index=modelPicker.getSelectedItemPosition();prefs.edit().putInt("model",index).apply();
-        openModel(index,buildPrompt(message));
-    }
-    void openModel(int index,String prompt){
-        ((android.content.ClipboardManager)getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("PyzAgent task",prompt));
-        toast("Đã sao chép yêu cầu. Mở "+models[index]+" để tiếp tục.");
-        try{Intent i=getPackageManager().getLaunchIntentForPackage(pkgs[index]);if(i!=null){startActivity(i);return;}}
-        catch(Exception ignored){}
-        try{startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(urls[index])));}catch(Exception e){toast("Không mở được dịch vụ AI");}
+        composer.setEnabled(false);toast("PyzAgent đang suy luận trên thiết bị…");
+        final String prompt=buildPrompt(message);
+        aiExecutor.execute(()->{
+            try{
+                String answer=LocalLlmBridge.generate(prompt);
+                String updated=prefs.getString("chat_history","")+"\\n\\nPYZAGENT · LOCAL\\n"+answer;
+                if(updated.length()>12000)updated=updated.substring(updated.length()-12000);
+                prefs.edit().putString("chat_history",updated).apply();
+                runOnUiThread(()->{if(composer!=null)composer.setEnabled(true);toast("Đã có câu trả lời từ model local");showApp();});
+            }catch(Throwable e){runOnUiThread(()->{if(composer!=null)composer.setEnabled(true);toast("AI local lỗi: "+e.getMessage());});}
+        });
     }
     void pickFile(){
         Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType("*/*");
@@ -184,9 +236,10 @@ public class MainActivity extends Activity {
     }
     @Override protected void onActivityResult(int request,int result,Intent data){
         super.onActivityResult(request,result,data);
-        if(request==41&&result==RESULT_OK&&data!=null&&data.getData()!=null){
-            Uri u=data.getData();getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            attachedName=u.getLastPathSegment();toast("Đã chọn tệp: "+attachedName);showApp();
+        if(result==RESULT_OK&&data!=null&&data.getData()!=null){
+            Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(SecurityException ignored){}
+            if(request==42){importModel(u);return;}
+            if(request==41){attachedName=getDisplayName(u);toast("Đã chọn tệp: "+attachedName);showApp();}
         }
     }
 }
