@@ -9,6 +9,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.view.Gravity;
+import android.text.InputType;
 import android.view.View;
 import android.widget.*;
 import java.io.*;
@@ -412,25 +413,43 @@ public class MainActivity extends Activity {
         endpointInput.setText(prefs.getString("remote_endpoint",""));remote.addView(endpointInput);space(remote,7);
         EditText modelInput=edit("Tên model trên server",1);
         modelInput.setText(prefs.getString("remote_model","pyz"));remote.addView(modelInput);space(remote,8);
-        Button saveRemote=button("Lưu cấu hình server",true);
+        EditText tokenInput=edit("Bearer token của máy chủ (không phải API key AI)",1);
+        tokenInput.setSingleLine(true);
+        tokenInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        remote.addView(tokenInput);space(remote,5);
+        remote.addView(text("Token được mã hóa bằng Android Keystore trên thiết bị. Để trống nếu muốn giữ token đã lưu.",10,MUTED,false));space(remote,8);
+        Button saveRemote=button("Lưu cấu hình server và token",true);
         saveRemote.setOnClickListener(v->{
             String endpoint=endpointInput.getText().toString().trim();
             String modelName=modelInput.getText().toString().trim();
+            String token=tokenInput.getText().toString().trim();
             if(!endpoint.isEmpty()&&!endpoint.startsWith("https://")){toast("Endpoint phải dùng HTTPS");return;}
-            prefs.edit().putString("remote_endpoint",endpoint).putString("remote_model",modelName).apply();
-            toast(endpoint.isEmpty()?"Đã tắt server, quay về GGUF local":"Đã lưu server PYZ");showApp();
+            try{
+                if(!token.isEmpty())SecureTokenStore.save(this,token);
+                prefs.edit().putString("remote_endpoint",endpoint).putString("remote_model",modelName).apply();
+                toast(endpoint.isEmpty()?"Đã tắt server, quay về GGUF local":"Đã lưu cấu hình PYZ server");showApp();
+            }catch(Exception error){toast("Không lưu được token an toàn: "+error.getMessage());}
         });
         remote.addView(saveRemote);space(remote,7);
+        Button clearToken=button("Xóa token đã lưu",false);
+        clearToken.setOnClickListener(v->{
+            try{SecureTokenStore.clear(this);tokenInput.setText("");toast("Đã xóa token máy chủ");}
+            catch(Exception error){toast("Không xóa được token: "+error.getMessage());}
+        });
+        remote.addView(clearToken);space(remote,7);
         Button testRemote=button("Kiểm tra kết nối và model",false);
         testRemote.setOnClickListener(v->{
             String endpoint=endpointInput.getText().toString().trim();
             String modelName=modelInput.getText().toString().trim();
+            String token=tokenInput.getText().toString().trim();
             if(endpoint.isEmpty()||!endpoint.startsWith("https://")){
                 toast("Nhập endpoint HTTPS trước khi kiểm tra");return;
             }
             ModelProvider testProvider;
-            try{testProvider=ModelProviderFactory.create(endpoint,modelName);}
-            catch(Exception error){toast("Cấu hình không hợp lệ: "+error.getMessage());return;}
+            try{
+                if(!token.isEmpty())SecureTokenStore.save(this,token);
+                testProvider=ModelProviderFactory.create(endpoint,modelName,SecureTokenStore.read(this));
+            }catch(Exception error){toast("Không đọc được token/cấu hình: "+error.getMessage());return;}
             testRemote.setEnabled(false);
             toast("Đang gửi yêu cầu kiểm tra tới server…");
             aiExecutor.execute(()->{
@@ -502,7 +521,11 @@ public class MainActivity extends Activity {
         String message=composer.getText().toString().trim();
         if(message.isEmpty()){toast("Nhập yêu cầu trước đã");return;}
         String endpoint=prefs.getString("remote_endpoint","");
-        ModelProvider provider=ModelProviderFactory.create(endpoint,prefs.getString("remote_model","pyz"));
+        ModelProvider provider;
+        try{
+            provider=ModelProviderFactory.create(endpoint,prefs.getString("remote_model","pyz"),
+                SecureTokenStore.read(this));
+        }catch(Exception error){toast("Không đọc được token máy chủ: "+error.getMessage());return;}
         if(endpoint.isEmpty()){
             String path=prefs.getString("local_model_path","");
             if(path.isEmpty()||!new File(path).isFile()){toast("Hãy nhập GGUF hoặc cấu hình server trong Models");return;}
