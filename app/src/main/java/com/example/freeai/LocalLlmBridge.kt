@@ -21,12 +21,12 @@ object LocalLlmBridge {
     fun loadModel(path: String): String {
         releaseInternal()
         val cores = Runtime.getRuntime().availableProcessors()
-        val threads = cores.coerceIn(2, 4)
+        val threads = cores.coerceIn(2, 2)
         val model = runBlocking {
             Llama.loadModel(
                 modelPath = path,
                 config = LlamaConfig(
-                    contextSize = 2048,
+                    contextSize = 1536,
                     threads = threads,
                     gpuLayers = 0
                 )
@@ -53,7 +53,7 @@ object LocalLlmBridge {
                 model = model,
                 prompt = prompt,
                 systemPrompt = systemPrompt,
-                maxTokens = 256
+                maxTokens = 160
             )
             result.text.trim()
         }
