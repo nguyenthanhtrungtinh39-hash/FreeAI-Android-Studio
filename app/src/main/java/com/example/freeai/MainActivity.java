@@ -63,7 +63,7 @@ public class MainActivity extends Activity {
         root.setBackground(backdrop);
         root.setPadding(dp(16),dp(12),dp(16),dp(8));
         topBar=row();
-        TextView mark=text("✳",25,ACCENT,true);mark.setGravity(Gravity.CENTER);mark.setBackground(shape(Color.argb(225,31,64,57),16,Color.argb(190,112,204,174)));mark.setElevation(dp(5));
+        ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.pyz_launcher);mark.setScaleType(ImageView.ScaleType.CENTER_CROP);mark.setBackground(shape(Color.argb(225,31,40,66),16,Color.argb(190,112,139,255)));mark.setClipToOutline(true);mark.setElevation(dp(7));
         topBar.addView(mark,lp(42,42));
         LinearLayout brand=col();TextView title=text("PyzAgent",18,FG,true);brand.addView(title);
         brand.addView(text("AI WORKSPACE",9,MUTED,true));
@@ -97,7 +97,10 @@ public class MainActivity extends Activity {
         else buildModels();
     }
     void buildChat(){
-        heading("Chat", "Một nơi để trò chuyện, lập kế hoạch và làm việc với code.");
+        heading("AI Workspace", "Một lõi AI local cho hội thoại, lập trình và sáng tạo.");
+        LinearLayout hero=panel();hero.setBackground(shape(Color.argb(205,24,27,53),25,Color.argb(175,133,105,255)));
+        LinearLayout heroRow=row();ImageView heroMark=new ImageView(this);heroMark.setImageResource(R.drawable.pyz_launcher);heroMark.setScaleType(ImageView.ScaleType.CENTER_CROP);heroRow.addView(heroMark,lp(58,58));
+        LinearLayout heroText=col();heroText.addView(text("PyzAgent",20,FG,true));heroText.addView(text("THE LOCAL AI WORKSPACE",9,PURPLE,true));LinearLayout.LayoutParams htp=new LinearLayout.LayoutParams(0,-2,1);htp.leftMargin=dp(12);heroRow.addView(heroText,htp);heroRow.addView(pill(LocalLlmBridge.isLoaded()?"CORE READY":"CORE STANDBY",ACCENT));hero.addView(heroRow);space(hero,10);hero.addView(text("Chat · Code · Plan · Multi-Agent",12,MUTED,false));content.addView(hero);space(content,14);
         LinearLayout chips=row();chips.addView(pill("PROJECT  "+prefs.getString("project","Untitled project"),ACCENT));
         content.addView(chips);space(content,14);
         LinearLayout modes=row();
@@ -138,8 +141,42 @@ public class MainActivity extends Activity {
             LinearLayout c=col();c.addView(text(ag[1],15,FG,true));c.addView(text(ag[2],11,MUTED,false));
             LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(0,-2,1);q.leftMargin=dp(12);r.addView(c,q);r.addView(pill("ROLE",PURPLE));p.addView(r);content.addView(p);space(content,9);}
         TextView note=text("Sáu vai trò chạy tuần tự bằng cùng model llama.cpp đang nạp trên máy. Mỗi vai trò nhận yêu cầu gốc cùng kết quả các vai trò trước và tạo báo cáo; pipeline chưa tự ghi nhiều tệp hoặc chạy Gradle.",11,MUTED,false);
-        content.addView(note);
+        content.addView(note);space(content,14);
+        LinearLayout evolution=panel();evolution.addView(text("✦  PYZ EVOLUTION LAB",13,PURPLE,true));space(evolution,6);
+        evolution.addView(text("Đánh giá cấu trúc workspace, tìm điểm yếu và tạo kế hoạch nâng cấp phiên bản có tiêu chí kiểm thử. Không tự ghi đè mã nguồn.",12,MUTED,false));space(evolution,10);
+        Button evolve=button("Phân tích bản nâng cấp  ✧",true);evolve.setOnClickListener(v->runEvolutionReview());evolution.addView(evolve);content.addView(evolution);
     }
+
+    void runEvolutionReview(){
+        if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model GGUF trước");return;}
+        toast("Pyz Evolution đang rà soát workspace…");
+        aiExecutor.execute(()->{
+            try{
+                WorkspaceFileManager manager=new WorkspaceFileManager(this);
+                List<String> paths=manager.listFiles();
+                StringBuilder inventory=new StringBuilder();
+                inventory.append("Tên dự án: ").append(prefs.getString("project","Untitled project")).append("\n");
+                inventory.append("Số tệp trong workspace: ").append(paths.size()).append("\n");
+                int limit=Math.min(paths.size(),80);
+                for(int i=0;i<limit;i++)inventory.append("- ").append(paths.get(i)).append("\n");
+                if(paths.isEmpty())inventory.append("(Workspace chưa có tệp; chỉ có thể đánh giá kiến trúc ứng dụng hiện tại ở mức khái quát.)");
+                String system="Bạn là Pyz Evolution Architect. Đánh giá trung thực, không tuyên bố đã sửa hoặc kiểm thử thứ chưa thực hiện. Tạo báo cáo tiếng Việt gồm: điểm mạnh, rủi ro, 5 cải tiến ưu tiên, đề xuất phiên bản kế tiếp, file dự kiến thay đổi, test bắt buộc, tiêu chí rollback. Ưu tiên offline, Android, bảo mật và không API key. Không đề xuất tự phát hành hoặc tự ghi đè mã nguồn.";
+                String report=LocalLlmBridge.generateWithSystemPrompt(system,
+                    "Hãy đánh giá phiên bản PyzAgent hiện tại và đề xuất một vòng nâng cấp an toàn.\n"+inventory.toString());
+                runOnUiThread(()->{
+                    TextView body=text(report,13,FG,false);body.setPadding(dp(12),dp(10),dp(12),dp(10));body.setLineSpacing(dp(3),1f);
+                    ScrollView scroll=new ScrollView(this);scroll.addView(body);
+                    new AlertDialog.Builder(this).setTitle("Pyz Evolution · Báo cáo nâng cấp")
+                        .setView(scroll).setPositiveButton("Đóng",null)
+                        .setNeutralButton("Lưu báo cáo", (d,w)->{
+                            try{manager.writeText(".pyzagent/evolution/latest.md",report);toast("Đã lưu báo cáo nâng cấp trong workspace");}
+                            catch(Exception e){toast("Không lưu được báo cáo: "+e.getMessage());}
+                        }).show();
+                });
+            }catch(Throwable e){runOnUiThread(()->toast("Evolution Lab lỗi: "+e.getMessage()));}
+        });
+    }
+
     void runAgentPipeline(){
         if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model GGUF trong Models trước");return;}
         String brief=prefs.getString("last_user_request","");
@@ -152,9 +189,9 @@ public class MainActivity extends Activity {
                     brief,Arrays.asList(AgentRole.values()),null,null
                 );
                 StringBuilder report=new StringBuilder();
-                report.append("\\n\\n=== PYZAGENT PIPELINE · ").append(result.getRunId()).append(" ===");
+                report.append("\n\n=== PYZAGENT PIPELINE · ").append(result.getRunId()).append(" ===");
                 for(AgentOrchestrator.AgentOutput output:result.getOutputs()){
-                    report.append("\\n\\n### ").append(output.getRole().getTitle()).append("\\n")
+                    report.append("\n\n### ").append(output.getRole().getTitle()).append("\n")
                           .append(output.getContent());
                 }
                 String history=prefs.getString("chat_history","");
@@ -343,7 +380,7 @@ public class MainActivity extends Activity {
         if(path.isEmpty()||!new File(path).isFile()){toast("Hãy nhập model GGUF trong mục Models trước");return;}
         if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model trong mục Models trước");return;}
         String history=prefs.getString("chat_history","");
-        history+=(history.isEmpty()?"":"\\n\\n")+"YOU  ·  "+message;
+        history+=(history.isEmpty()?"":"\n\n")+"YOU  ·  "+message;
         if(history.length()>10000)history=history.substring(history.length()-10000);
         prefs.edit().putString("chat_history",history).putString("last_user_request",message).apply();
         composer.setEnabled(false);toast("PyzAgent đang suy luận trên thiết bị…");
@@ -351,7 +388,7 @@ public class MainActivity extends Activity {
         aiExecutor.execute(()->{
             try{
                 String answer=LocalLlmBridge.generate(prompt);
-                String updated=prefs.getString("chat_history","")+"\\n\\nPYZAGENT · LOCAL\\n"+answer;
+                String updated=prefs.getString("chat_history","")+"\n\nPYZAGENT · LOCAL\n"+answer;
                 if(updated.length()>12000)updated=updated.substring(updated.length()-12000);
                 prefs.edit().putString("chat_history",updated).apply();
                 runOnUiThread(()->{if(composer!=null)composer.setEnabled(true);toast("Đã có câu trả lời từ model local");showApp();});
