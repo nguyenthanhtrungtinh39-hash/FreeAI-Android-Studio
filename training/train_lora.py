@@ -2,6 +2,7 @@
 """LoRA SFT runner for PYZ. Trains an adapter, never a foundation model."""
 import argparse
 import json
+import hashlib
 from pathlib import Path
 
 import torch
@@ -162,11 +163,19 @@ def main():
         json.dumps(
             {
                 "base_model": args.model,
+                "train_sha256": hashlib.sha256(args.train.read_bytes()).hexdigest(),
+                "validation_sha256": hashlib.sha256(args.validation.read_bytes()).hexdigest(),
                 "train_records": len(train_rows),
                 "validation_records": len(validation_rows),
                 "epochs": args.epochs,
                 "learning_rate": args.learning_rate,
                 "max_length": args.max_length,
+                "batch_size": args.batch_size,
+                "gradient_accumulation": args.gradient_accumulation,
+                "lora_r": args.lora_r,
+                "lora_alpha": args.lora_alpha,
+                "lora_dropout": args.lora_dropout,
+                "target_modules": args.target_modules,
                 "adapter_type": "LoRA",
                 "foundation_model_trained_from_scratch": False,
             },
