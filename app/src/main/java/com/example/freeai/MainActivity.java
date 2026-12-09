@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
         LinearLayout brand=col();TextView title=text("PyzAgent",18,FG,true);brand.addView(title);
         brand.addView(text("AI WORKSPACE",9,MUTED,true));
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);bp.leftMargin=dp(11);topBar.addView(brand,bp);
-        TextView state=pill("● READY",ACCENT);topBar.addView(state);
+        TextView state=pill(LocalLlmBridge.isLoaded()?"● LOCAL AI READY":"● LOCAL AI",ACCENT);topBar.addView(state);
         root.addView(topBar);space(root,16);
         content=col();ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(content);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
         content.addView(modes);space(content,14);
         LinearLayout transcript=panel();
         transcript.addView(text("✳  PYZAGENT",11,ACCENT,true));space(transcript,9);
-        transcript.addView(text("Mình có thể giúp bạn thiết kế ứng dụng, đọc cấu trúc dự án, lập kế hoạch code và chuẩn bị các thay đổi. Chọn model bên dưới để chuyển yêu cầu sang AI.",14,FG,false));
+        transcript.addView(text("Mình có thể hỗ trợ lập kế hoạch và viết code bằng model GGUF đang chạy trên điện thoại. Nhập model trong mục Models để bắt đầu.",14,FG,false));
         space(transcript,13);
         String history=prefs.getString("chat_history","");
         if(!history.isEmpty()){
@@ -131,7 +131,7 @@ public class MainActivity extends Activity {
         for(String[] ag:agents){LinearLayout p=panel();LinearLayout r=row();r.addView(text(ag[0],22,ACCENT,true));
             LinearLayout c=col();c.addView(text(ag[1],15,FG,true));c.addView(text(ag[2],11,MUTED,false));
             LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(0,-2,1);q.leftMargin=dp(12);r.addView(c,q);r.addView(pill("ROLE",PURPLE));p.addView(r);content.addView(p);space(content,9);}
-        TextView note=text("Lưu ý: hiện đây là danh sách vai trò và prompt workflow. Chúng chưa phải sáu model độc lập chạy song song; cần tích hợp provider và runtime để thực thi tự động.",11,MUTED,false);
+        TextView note=text("Đây là sáu vai trò chuyên môn dự kiến dùng chung model local. Pipeline tự động nhiều bước và thao tác sửa dự án chưa được nối vào giao diện.",11,MUTED,false);
         content.addView(note);
     }
     void buildFiles(){
@@ -202,7 +202,7 @@ public class MainActivity extends Activity {
         });
     }
     String buildPrompt(String user){
-        String context="Bạn là trợ lý coding trong PyzAgent. Làm rõ yêu cầu, không bịa việc đã thực hiện. Ưu tiên Android Java minSdk 23. Khi đề xuất sửa code, nêu file, patch và cách kiểm thử.\nChế độ: "+mode+"\nDự án: "+prefs.getString("project","Untitled project")+"\n";
+        String context="Bạn là trợ lý coding trong PyzAgent. Làm rõ yêu cầu, không bịa việc đã thực hiện. Ưu tiên Android Java minSdk 24. Khi đề xuất sửa code, nêu file, patch và cách kiểm thử.\nChế độ: "+mode+"\nDự án: "+prefs.getString("project","Untitled project")+"\n";
         if(!attachedName.isEmpty())context+="Tệp người dùng đã chọn: "+attachedName+" (hiện app mới ghi nhận tên tệp, chưa trích xuất nội dung).\n";
         if("Plan".equals(mode))context+="Lập kế hoạch theo từng bước, kiến trúc, rủi ro và tiêu chí nghiệm thu.\n";
         else if("Code".equals(mode))context+="Hãy đóng vai coding agent: phân tích, nêu file cần thay đổi, cung cấp patch đầy đủ và test.\n";
