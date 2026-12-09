@@ -1,0 +1,36 @@
+name: PYZ Gateway Tests
+
+on:
+  push:
+    paths:
+      - "server/**"
+      - ".github/workflows/pyz-server.yml"
+  pull_request:
+    paths:
+      - "server/**"
+      - ".github/workflows/pyz-server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-gateway:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: server/requirements-test.txt
+      - name: Install test dependencies
+        run: python -m pip install -r server/requirements-test.txt
+      - name: Compile gateway
+        run: python -m py_compile server/app.py server/tests/test_app.py
+      - name: Run gateway tests
+        working-directory: server
+        run: python -m pytest -q
