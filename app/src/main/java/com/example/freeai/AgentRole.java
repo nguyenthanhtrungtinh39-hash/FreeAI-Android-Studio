@@ -7,7 +7,7 @@ public enum AgentRole {
     UI_DESIGNER("UI Designer", "ANDROID UI/UX DESIGNER",
         "Thiết kế luồng màn hình, bố cục, component, trạng thái loading/empty/error, accessibility và thao tác một tay. Đưa đặc tả đủ cụ thể để lập trình viên triển khai."),
     ANDROID_DEVELOPER("Android Developer", "SENIOR ANDROID ENGINEER",
-        "Đề xuất thay đổi Android native tương thích minSdk 23. Liệt kê file cần tạo/sửa, nội dung hoặc patch, dependency và cách kiểm thử. Không bịa kết quả build."),
+        "Đề xuất thay đổi Android native tương thích minSdk 24. Liệt kê file cần tạo/sửa, nội dung hoặc patch, dependency và cách kiểm thử. Không bịa kết quả build."),
     REVIEWER("Reviewer", "INDEPENDENT CODE REVIEWER",
         "Kiểm tra độc lập yêu cầu và đầu ra trước đó. Tìm lỗi logic, compile, lifecycle, bảo mật, quyền, hiệu năng, tương thích và mất dữ liệu. Xếp mức độ, nêu bằng chứng và cách tái hiện."),
     BUG_FIXER("Bug Fixer", "BUG FIX ENGINEER",
