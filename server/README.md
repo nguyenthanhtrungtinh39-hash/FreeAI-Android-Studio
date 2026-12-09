@@ -1,17 +1,17 @@
 # PYZ Server Runtime
 
-This directory now contains a minimal, authenticated Transformers/PyTorch inference gateway. It is an initial self-hosted prototype, not a production-scale service and not a claim that a PYZ foundation model already exists.
+This directory contains a minimal authenticated Transformers/PyTorch inference gateway. It is an initial self-hosted prototype, not a production-scale service and not a claim that PYZ foundation weights already exist.
 
 ## Runtime
 
-- FastAPI endpoint: `POST /v1/chat/completions`
-- Model listing: authenticated `GET /v1/models`
-- Readiness: `GET /health` (returns only readiness state)
+- `POST /v1/chat/completions` for non-streaming chat completion.
+- Authenticated `GET /v1/models` returns the configured model alias.
+- `GET /health` exposes only a minimal readiness state.
 - Transformers + PyTorch loads the model configured by `MODEL_ID`.
-- The public model alias defaults to `pyz` and can be changed with `PYZ_MODEL_NAME`.
-- The client request format is compatible with the existing Android provider.
-- Bearer authentication is required for chat and model-list endpoints.
-- Streaming is explicitly rejected for now.
+- The public alias defaults to `pyz` and can be changed with `PYZ_MODEL_NAME`.
+- Chat and model-list endpoints require bearer authentication.
+- The Android client supports an optional bearer token, stored encrypted with Android Keystore-backed AES/GCM.
+- Streaming is explicitly rejected; the current Android provider expects a complete JSON response.
 
 ## Local setup
 
@@ -27,7 +27,7 @@ export PYZ_MODEL_NAME="pyz"
 uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
-For Android access, configure the Android app with the HTTPS URL ending in `/v1/chat/completions`, model alias `pyz`, and the matching bearer token once client-side secure token storage and header support are added. Do not expose the current service publicly until that client work is complete and HTTPS is terminated by a trusted reverse proxy.
+For Android access, configure the app with a trusted HTTPS URL ending in `/v1/chat/completions`, model alias `pyz`, and the matching bearer token. The current gateway is a prototype: do not expose it publicly until rate limits, resource controls, deployment hardening, monitoring, and TLS termination have been configured.
 
 Never commit `PYZ_API_TOKEN`, private model credentials, or personal chat data. Prefer a local model directory or a model whose license and access terms you have checked. The model is not bundled in the APK.
 
@@ -39,18 +39,17 @@ cd server
 python -m pytest -q
 ```
 
-GitHub Actions runs syntax checks and gateway tests without downloading model weights. CI success does not prove that a particular model loads or performs well on a real GPU.
+GitHub Actions runs syntax checks and gateway tests without downloading model weights. CI success does not prove that a particular model loads or performs well on real hardware.
 
 ## Current limitations
 
-- Prototype bearer-token auth only; no Android secure token entry/storage yet.
-- No rate limiting, per-user quotas, queue, streaming, tool calls, embeddings, RAG, or distributed workers.
+- Prototype bearer-token auth only; no per-user identity, rotation flow, or revocation list.
+- No rate limiting, per-user quotas, bounded request queue, streaming, tool calls, embeddings, RAG, or distributed workers.
 - No model registry or automatic license verification.
 - Health endpoint is a simple readiness indicator, not full observability.
-- Generation is synchronous; one runtime lock serializes generation inside a process.
+- Generation is synchronous and serialized by a process-local runtime lock.
 - CPU inference may be slow. A temporary free GPU notebook is not an always-on host.
-- Deploy behind HTTPS, restrict network access, set resource limits, and monitor the host. Do not treat this prototype as hardened public infrastructure.
-
-GitHub Actions is used for CI and APK builds, not as a persistent inference server. No unlimited free GPU or continuous uptime is assumed.
+- The app currently uses a non-streaming HTTP response and a long read timeout.
+- The project has not yet deployed a persistent model server or performed a real model-quality evaluation.
 
 See [PYZ Architecture v2](../docs/PYZ_ARCHITECTURE_V2.md) and [Free Compute Strategy](../docs/FREE_COMPUTE_STRATEGY.md).
