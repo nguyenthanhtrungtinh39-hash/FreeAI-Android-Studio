@@ -19,9 +19,9 @@ import android.database.Cursor;
 import android.provider.OpenableColumns;
 
 public class MainActivity extends Activity {
-    private final int BG=Color.rgb(10,12,16), PANEL=Color.rgb(19,22,29), PANEL2=Color.rgb(27,31,40);
-    private final int EDGE=Color.rgb(43,49,61), FG=Color.rgb(238,241,247), MUTED=Color.rgb(139,148,164);
-    private final int ACCENT=Color.rgb(169,245,202), PURPLE=Color.rgb(183,164,255);
+    private final int BG=Color.rgb(8,11,17), PANEL=Color.argb(218,25,32,44), PANEL2=Color.argb(225,35,45,59);
+    private final int EDGE=Color.argb(150,116,139,164), FG=Color.rgb(241,246,252), MUTED=Color.rgb(157,171,190);
+    private final int ACCENT=Color.rgb(166,244,214), PURPLE=Color.rgb(190,178,255);
     private SharedPreferences prefs;
     private LinearLayout root, content, topBar;
     private EditText composer;
@@ -43,25 +43,25 @@ public class MainActivity extends Activity {
     void space(LinearLayout p,int h){View v=new View(this);p.addView(v,new LinearLayout.LayoutParams(1,dp(h)));}
     LinearLayout.LayoutParams lp(int w,int h){return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));}
     TextView pill(String s,int color){
-        TextView t=text(s,11,color,true);t.setPadding(dp(11),dp(7),dp(11),dp(7));t.setBackground(shape(PANEL2,30,EDGE));return t;
+        TextView t=text(s,11,color,true);t.setPadding(dp(11),dp(7),dp(11),dp(7));t.setBackground(shape(Color.argb(190,37,49,65),30,EDGE));return t;
     }
     Button button(String s,boolean primary){
         Button b=new Button(this);b.setText(s);b.setAllCaps(false);b.setTextSize(13);b.setTypeface(null,Typeface.BOLD);
-        b.setTextColor(primary?Color.rgb(12,24,18):FG);b.setBackground(shape(primary?ACCENT:PANEL2,14,primary?ACCENT:EDGE));
+        b.setTextColor(primary?Color.rgb(12,24,18):FG);b.setBackground(shape(primary?ACCENT:PANEL2,18,primary?ACCENT:EDGE));b.setElevation(dp(primary?3:1));
         b.setPadding(dp(12),dp(7),dp(12),dp(7));return b;
     }
     EditText edit(String hint,int lines){
         EditText e=new EditText(this);e.setTextColor(FG);e.setHintTextColor(MUTED);e.setHint(hint);e.setTextSize(14);
         e.setGravity(Gravity.TOP|Gravity.START);e.setMinLines(lines);e.setPadding(dp(14),dp(12),dp(14),dp(12));
-        e.setBackground(shape(Color.rgb(13,16,22),16,EDGE));return e;
+        e.setBackground(shape(Color.argb(190,12,19,29),21,EDGE));return e;
     }
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("pyzagent",MODE_PRIVATE);showApp();}
     void showApp(){
-        root=col();root.setBackgroundColor(BG);
+        root=col();\n        GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(11,18,29),Color.rgb(8,11,17),Color.rgb(17,16,29)});\n        root.setBackground(backdrop);
         root.setPadding(dp(16),dp(12),dp(16),dp(8));
         topBar=row();
-        TextView mark=text("✳",25,ACCENT,true);mark.setGravity(Gravity.CENTER);mark.setBackground(shape(Color.rgb(29,48,39),13,Color.rgb(55,91,70)));
+        TextView mark=text("✳",25,ACCENT,true);mark.setGravity(Gravity.CENTER);mark.setBackground(shape(Color.argb(225,31,64,57),16,Color.argb(190,112,204,174)));mark.setElevation(dp(5));
         topBar.addView(mark,lp(42,42));
         LinearLayout brand=col();TextView title=text("PyzAgent",18,FG,true);brand.addView(title);
         brand.addView(text("AI WORKSPACE",9,MUTED,true));
@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
         content=col();ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(content);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         buildTab();
-        LinearLayout nav=row();nav.setPadding(dp(3),dp(8),dp(3),dp(5));nav.setBackground(shape(PANEL,18,EDGE));
+        LinearLayout nav=row();nav.setPadding(dp(3),dp(8),dp(3),dp(5));nav.setBackground(shape(Color.argb(225,24,32,45),24,Color.argb(165,112,139,164)));nav.setElevation(dp(8));
         String[] tabs={"Chat","Agents","Files","Models"};
         for(String tab:tabs){
             TextView item=text((activeTab.equals(tab)?"● ":"")+tab,12,activeTab.equals(tab)?ACCENT:MUTED,true);
@@ -86,7 +86,7 @@ public class MainActivity extends Activity {
         content.addView(text(sub,12,MUTED,false));space(content,17);
     }
     LinearLayout panel(){
-        LinearLayout p=col();p.setPadding(dp(14),dp(14),dp(14),dp(14));p.setBackground(shape(PANEL,18,EDGE));return p;
+        LinearLayout p=col();p.setPadding(dp(14),dp(14),dp(14),dp(14));p.setBackground(shape(PANEL,24,EDGE));p.setElevation(dp(5));return p;
     }
     void buildTab(){
         if("Chat".equals(activeTab))buildChat();
