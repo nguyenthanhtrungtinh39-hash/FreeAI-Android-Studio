@@ -374,9 +374,9 @@ public class MainActivity extends Activity {
         if(priorHistory!=null&&!priorHistory.trim().isEmpty()){
             String recent=priorHistory;
             if(recent.length()>3500)recent=recent.substring(recent.length()-3500);
-            context+="LỊCH SỬ HỘI THOẠI GẦN ĐÂY (dùng để giữ ngữ cảnh, ưu tiên yêu cầu mới nhất):\\n"+recent+"\\n";
+            context+="LỊCH SỬ HỘI THOẠI GẦN ĐÂY (dùng để giữ ngữ cảnh, ưu tiên yêu cầu mới nhất):\n"+recent+"\n";
         }
-        return context+"YÊU CẦU NGƯỜI DÙNG:\\n"+user;
+        return context+"YÊU CẦU NGƯỜI DÙNG:\n"+user;
     }
     void sendToModel(){
         String message=composer.getText().toString().trim();
