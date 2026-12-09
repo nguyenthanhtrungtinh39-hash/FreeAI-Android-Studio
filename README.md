@@ -28,7 +28,7 @@ Chi tiết và các cổng phát hành nằm trong:
 - **Chat:** hội thoại với model GGUF được nạp trên thiết bị; có chế độ Ask / Code / Plan và lưu lịch sử.
 - **Agents:** Planner, UI Designer, Developer, Reviewer, Bug Fixer và Build Agent chạy tuần tự qua cùng một model provider. Đây là các vai trò prompt, không phải sáu foundation model độc lập.
 - **Files:** nhập ZIP dự án, đọc tệp văn bản, xem trước đề xuất thay thế một tệp và xác nhận trước khi lưu; có sao lưu.
-- **Models:** có thể chọn GGUF local hoặc cấu hình endpoint HTTPS tương thích OpenAI Chat Completions do người dùng tự quản lý. Chế độ server không cần API key nhà cung cấp AI; hiện chưa có server PYZ được triển khai sẵn.
+- **Models:** có thể chọn GGUF local hoặc endpoint HTTPS tự quản lý tương thích OpenAI Chat Completions. Client đã hỗ trợ bearer token và lưu token mã hóa bằng Android Keystore. Repository có gateway Transformers/PyTorch prototype, nhưng chưa có server PYZ được triển khai sẵn.
 - **Evolution Lab:** phân tích workspace và tạo báo cáo đề xuất. Hiện chưa tự sửa nhiều tệp, tự chạy Gradle, tự phát hành hay tự nâng cấp ứng dụng.
 
 ## Runtime hiện tại
@@ -46,7 +46,7 @@ Chi tiết và các cổng phát hành nằm trong:
 
 ## Định hướng kiến trúc
 
-Ứng dụng Android đang có ranh giới provider để chuyển giữa local GGUF và endpoint HTTPS tương thích OpenAI Chat Completions. Mục tiêu dài hạn là **client/workspace + server-first inference**. Chưa có server PYZ được triển khai sẵn; chưa có xác thực token ở client/server, streaming, tool-call protocol hoặc runtime Transformers/vLLM tích hợp. Không công khai endpoint chưa xác thực. Xem [kiến trúc v2](docs/PYZ_ARCHITECTURE_V2.md) và [chiến lược compute miễn phí](docs/FREE_COMPUTE_STRATEGY.md).
+Ứng dụng Android có ranh giới provider để chuyển giữa local GGUF và endpoint HTTPS. Client hỗ trợ bearer token, lưu bằng Android Keystore; server prototype có xác thực bearer, model allow-list và giới hạn request. Chưa có server PYZ được triển khai sẵn, streaming, tool-call protocol, RAG hoặc runtime vLLM. Gateway hiện là prototype, chưa có rate limit/quota theo người dùng và chưa đủ điều kiện public production. Xem [kiến trúc v2](docs/PYZ_ARCHITECTURE_V2.md) và [chiến lược compute miễn phí](docs/FREE_COMPUTE_STRATEGY.md).
 
 Không sử dụng API key hoặc dịch vụ suy luận trả phí của nhà cung cấp AI bên ngoài làm lõi sản phẩm. Hạ tầng máy chủ tự vận hành vẫn cần GPU/CPU, lưu trữ, điện và chi phí vận hành; “không API key” không đồng nghĩa “không tốn tài nguyên”.
 
