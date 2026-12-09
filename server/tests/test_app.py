@@ -1,0 +1,106 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from app import create_app
+
+
+TOKEN = "test-token-that-is-long-enough-123456"
+
+
+class FakeRuntime:
+    loaded = True
+
+    def __init__(self):
+        self.calls = []
+
+    def load(self):
+        self.loaded = True
+
+    def generate(self, messages, max_tokens, temperature):
+        self.calls.append((messages, max_tokens, temperature))
+        return "PYZ test response"
+
+
+@pytest.fixture
+def runtime():
+    return FakeRuntime()
+
+
+@pytest.fixture
+def client(runtime):
+    with TestClient(create_app(runtime=runtime, token=TOKEN)) as test_client:
+        yield test_client
+
+
+def auth():
+    return {"Authorization": f"Bearer {TOKEN}"}
+
+
+def valid_payload():
+    return {
+        "model": "pyz",
+        "messages": [{"role": "user", "content": "Hello PYZ"}],
+        "max_tokens": 64,
+    }
+
+
+def test_health_does_not_expose_secrets(client):
+    response = client.get("/health")
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "model_loaded": True}
+    assert TOKEN not in response.text
+
+
+def test_chat_requires_bearer_token(client):
+    response = client.post("/v1/chat/completions", json=valid_payload())
+    assert response.status_code == 401
+
+
+def test_models_requires_bearer_token(client):
+    response = client.get("/v1/models")
+    assert response.status_code == 401
+
+
+def test_chat_returns_openai_compatible_shape(client, runtime):
+    response = client.post(
+        "/v1/chat/completions", json=valid_payload(), headers=auth()
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["object"] == "chat.completion"
+    assert body["choices"][0]["message"]["content"] == "PYZ test response"
+    assert runtime.calls[0][1] == 64
+
+
+def test_unknown_model_is_rejected(client, runtime):
+    payload = valid_payload()
+    payload["model"] = "not-enabled"
+    response = client.post(
+        "/v1/chat/completions", json=payload, headers=auth()
+    )
+    assert response.status_code == 404
+    assert runtime.calls == []
+
+
+def test_streaming_is_rejected(client):
+    payload = valid_payload()
+    payload["stream"] = True
+    response = client.post(
+        "/v1/chat/completions", json=payload, headers=auth()
+    )
+    assert response.status_code == 422
+
+
+def test_request_limits_are_enforced(client):
+    payload = valid_payload()
+    payload["max_tokens"] = 5000
+    response = client.post(
+        "/v1/chat/completions", json=payload, headers=auth()
+    )
+    assert response.status_code == 422
+
+
+def test_model_list_is_allowlisted(client):
+    response = client.get("/v1/models", headers=auth())
+    assert response.status_code == 200
+    assert [item["id"] for item in response.json()["data"]] == ["pyz"]
