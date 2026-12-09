@@ -52,9 +52,6 @@ public final class AgentOrchestrator {
 
     public RunResult run(String projectBrief, List<AgentRole> pipeline,
                          Cancellation cancellation, Listener listener) throws Exception {
-        if (!provider.isReady()) {
-            throw new IllegalStateException("Model provider is not ready: " + provider.getDisplayName());
-        }
         if (projectBrief == null || projectBrief.trim().isEmpty()) {
             throw new IllegalArgumentException("Project brief is empty");
         }
@@ -62,23 +59,39 @@ public final class AgentOrchestrator {
             throw new IllegalArgumentException("Agent pipeline is empty");
         }
 
+        // Snapshot and validate before doing any model work. This prevents a
+        // caller mutating the list mid-run or a null-only pipeline succeeding.
+        List<AgentRole> roles = new ArrayList<>(pipeline);
+        for (AgentRole role : roles) {
+            if (role == null) {
+                throw new IllegalArgumentException("Agent pipeline contains a null role");
+            }
+        }
+        if (!provider.isReady()) {
+            throw new IllegalStateException("Model provider is not ready: " + provider.getDisplayName());
+        }
+
         String runId = UUID.randomUUID().toString();
         List<AgentOutput> outputs = new ArrayList<>();
-        for (int i = 0; i < pipeline.size(); i++) {
-            if (cancellation != null && cancellation.isCancellationRequested()) {
+        for (int i = 0; i < roles.size(); i++) {
+            if (isCancelled(cancellation)) {
                 throw new InterruptedException("Agent run cancelled");
             }
-            AgentRole role = pipeline.get(i);
-            if (role == null) continue;
-            if (listener != null) listener.onAgentStarted(role, i + 1, pipeline.size());
+            AgentRole role = roles.get(i);
+            if (listener != null) listener.onAgentStarted(role, i + 1, roles.size());
 
             List<ChatTurn> context = new ArrayList<>();
             context.add(new ChatTurn(ChatTurn.Role.USER,
-                "YÊU CẦU GỐC CỦA NGƯỜI DÙNG:\n" + projectBrief.trim()
-                + "\n\nĐẦU RA CÁC AGENT TRƯỚC:\n" + renderOutputs(outputs)
-                + "\n\nHãy thực hiện đúng nhiệm vụ của vai trò hiện tại. Giữ nguyên yêu cầu gốc."));
+                "YÊU CẦU GỐC CỦA NGƯỜI DÙNG:\\n" + projectBrief.trim()
+                + "\\n\\nĐẦU RA CÁC AGENT TRƯỚC:\\n" + renderOutputs(outputs)
+                + "\\n\\nHãy thực hiện đúng nhiệm vụ của vai trò hiện tại. Giữ nguyên yêu cầu gốc."));
             try {
                 String answer = provider.generate(role.buildSystemPrompt(), context, cancellation);
+                // A model call may take a long time. Do not publish stale output
+                // or report success if cancellation arrived while it was running.
+                if (isCancelled(cancellation)) {
+                    throw new InterruptedException("Agent run cancelled");
+                }
                 if (answer == null || answer.trim().isEmpty()) {
                     throw new IllegalStateException("Provider returned an empty response");
                 }
@@ -86,21 +99,30 @@ public final class AgentOrchestrator {
                 outputs.add(output);
                 if (listener != null) listener.onAgentCompleted(role, output.content);
             } catch (Exception error) {
-                if (listener != null) listener.onError(role, error);
+                if (listener != null && !(error instanceof InterruptedException)) {
+                    listener.onError(role, error);
+                }
                 throw error;
             }
+        }
+        if (isCancelled(cancellation)) {
+            throw new InterruptedException("Agent run cancelled");
         }
         RunResult result = new RunResult(runId, outputs);
         if (listener != null) listener.onPipelineCompleted(result);
         return result;
     }
 
+    private boolean isCancelled(Cancellation cancellation) {
+        return cancellation != null && cancellation.isCancellationRequested();
+    }
+
     private String renderOutputs(List<AgentOutput> outputs) {
         if (outputs.isEmpty()) return "(Chưa có đầu ra trước đó)";
         StringBuilder text = new StringBuilder();
         for (AgentOutput output : outputs) {
-            text.append("\n--- ").append(output.role.getTitle()).append(" ---\n")
-                .append(output.content).append("\n");
+            text.append("\\n--- ").append(output.role.getTitle()).append(" ---\\n")
+                .append(output.content).append("\\n");
         }
         return text.toString();
     }
