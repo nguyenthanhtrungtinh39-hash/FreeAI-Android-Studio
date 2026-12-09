@@ -104,3 +104,25 @@ def test_model_list_is_allowlisted(client):
     response = client.get("/v1/models", headers=auth())
     assert response.status_code == 200
     assert [item["id"] for item in response.json()["data"]] == ["pyz"]
+
+
+def test_authenticated_requests_are_rate_limited(runtime):
+    app = create_app(runtime=runtime, token=TOKEN, request_limit=2, rate_window_seconds=60)
+    with TestClient(app) as test_client:
+        assert test_client.get("/v1/models", headers=auth()).status_code == 200
+        assert test_client.get("/v1/models", headers=auth()).status_code == 200
+        limited = test_client.get("/v1/models", headers=auth())
+        assert limited.status_code == 429
+        assert int(limited.headers["Retry-After"]) >= 1
+
+
+def test_invalid_credentials_do_not_consume_rate_limit(runtime):
+    app = create_app(runtime=runtime, token=TOKEN, request_limit=1, rate_window_seconds=60)
+    with TestClient(app) as test_client:
+        assert test_client.get("/v1/models").status_code == 401
+        assert test_client.get("/v1/models", headers=auth()).status_code == 200
+
+
+def test_invalid_rate_limit_configuration_is_rejected(runtime):
+    with pytest.raises(ValueError):
+        create_app(runtime=runtime, token=TOKEN, request_limit=0)
