@@ -10,10 +10,12 @@ Optional:
 from __future__ import annotations
 
 import hmac
+import math
 import os
 import threading
 import time
 import uuid
+from collections import deque
 from contextlib import asynccontextmanager
 from typing import Literal, Protocol
 
@@ -52,6 +54,29 @@ class Runtime(Protocol):
 
     def load(self) -> None: ...
     def generate(self, messages: list[dict], max_tokens: int, temperature: float) -> str: ...
+
+
+class SlidingWindowRateLimiter:
+    """Thread-safe process-local limiter for the gateway's single configured token."""
+
+    def __init__(self, limit: int, window_seconds: int):
+        if limit < 1 or window_seconds < 1:
+            raise ValueError("rate limit and window must be positive")
+        self.limit = limit
+        self.window_seconds = window_seconds
+        self._timestamps = deque()
+        self._lock = threading.Lock()
+
+    def consume(self) -> int | None:
+        now = time.monotonic()
+        with self._lock:
+            while self._timestamps and now - self._timestamps[0] >= self.window_seconds:
+                self._timestamps.popleft()
+            if len(self._timestamps) >= self.limit:
+                wait = self.window_seconds - (now - self._timestamps[0])
+                return max(1, math.ceil(wait))
+            self._timestamps.append(now)
+            return None
 
 
 class TransformersRuntime:
@@ -114,12 +139,22 @@ class TransformersRuntime:
             ).strip()
 
 
-def create_app(runtime: Runtime | None = None, token: str | None = None) -> FastAPI:
+def create_app(
+    runtime: Runtime | None = None,
+    token: str | None = None,
+    request_limit: int = 60,
+    rate_window_seconds: int = 60,
+    max_concurrent_inferences: int = 1,
+) -> FastAPI:
+    if max_concurrent_inferences < 1:
+        raise ValueError("max_concurrent_inferences must be positive")
     configured_token = token if token is not None else os.getenv("PYZ_API_TOKEN", "")
     model_alias = os.getenv("PYZ_MODEL_NAME", "pyz")
     model_id = os.getenv("MODEL_ID", "")
     active_runtime = runtime
     bearer = HTTPBearer(auto_error=False)
+    rate_limiter = SlidingWindowRateLimiter(request_limit, rate_window_seconds)
+    inference_slots = threading.BoundedSemaphore(max_concurrent_inferences)
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
@@ -133,7 +168,7 @@ def create_app(runtime: Runtime | None = None, token: str | None = None) -> Fast
             active_runtime.load()
         yield
 
-    app = FastAPI(title="PYZ Gateway", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(title="PYZ Gateway", version="0.2.0", lifespan=lifespan)
 
     def require_bearer(
         credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
@@ -144,6 +179,13 @@ def create_app(runtime: Runtime | None = None, token: str | None = None) -> Fast
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid or missing bearer token",
                 headers={"WWW-Authenticate": "Bearer"},
+            )
+        retry_after = rate_limiter.consume()
+        if retry_after is not None:
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail="Request rate limit exceeded",
+                headers={"Retry-After": str(retry_after)},
             )
 
     @app.get("/health")
@@ -165,14 +207,23 @@ def create_app(runtime: Runtime | None = None, token: str | None = None) -> Fast
         if active_runtime is None or not active_runtime.loaded:
             raise HTTPException(status_code=503, detail="Model is not ready")
         cap = min(int(os.getenv("PYZ_MAX_NEW_TOKENS", "512")), 1024)
-        try:
-            answer = active_runtime.generate(
-                [message.model_dump() for message in request.messages],
-                min(request.max_tokens, cap),
-                request.temperature,
+        if not inference_slots.acquire(blocking=False):
+            raise HTTPException(
+                status_code=503,
+                detail="Inference capacity is busy; retry shortly",
+                headers={"Retry-After": "1"},
             )
-        except Exception as exc:
-            raise HTTPException(status_code=503, detail="Inference failed") from exc
+        try:
+            try:
+                answer = active_runtime.generate(
+                    [message.model_dump() for message in request.messages],
+                    min(request.max_tokens, cap),
+                    request.temperature,
+                )
+            except Exception as exc:
+                raise HTTPException(status_code=503, detail="Inference failed") from exc
+        finally:
+            inference_slots.release()
         if not answer:
             raise HTTPException(status_code=503, detail="Model returned an empty answer")
         now = int(time.time())
