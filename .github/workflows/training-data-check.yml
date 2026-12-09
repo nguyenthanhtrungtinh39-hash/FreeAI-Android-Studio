@@ -1,0 +1,47 @@
+name: PYZ Training Data Checks
+
+on:
+  push:
+    paths:
+      - "training/**"
+      - ".github/workflows/training-data-check.yml"
+  pull_request:
+    paths:
+      - "training/**"
+      - ".github/workflows/training-data-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-training-assets:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile training scripts
+        run: python -m compileall -q training
+      - name: Validate SFT datasets
+        run: |
+          python training/validate_dataset.py \
+            --train training/data/train.jsonl \
+            --validation training/data/validation.jsonl
+      - name: Validate benchmark JSONL
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("training/data/benchmark.jsonl")
+          rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+          assert rows, "benchmark must not be empty"
+          ids = [row["id"] for row in rows]
+          assert len(ids) == len(set(ids)), "benchmark IDs must be unique"
+          for row in rows:
+              assert row.get("prompt") and isinstance(row.get("rubric"), list)
+          print(f"Benchmark JSONL OK: {len(rows)} tasks")
+          PY
