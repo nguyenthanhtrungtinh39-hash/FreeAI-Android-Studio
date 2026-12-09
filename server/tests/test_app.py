@@ -126,3 +126,23 @@ def test_invalid_credentials_do_not_consume_rate_limit(runtime):
 def test_invalid_rate_limit_configuration_is_rejected(runtime):
     with pytest.raises(ValueError):
         create_app(runtime=runtime, token=TOKEN, request_limit=0)
+
+
+def test_generation_token_cap_is_enforced(runtime, monkeypatch):
+    monkeypatch.setenv("PYZ_MAX_NEW_TOKENS", "12")
+    with TestClient(create_app(runtime=runtime, token=TOKEN)) as test_client:
+        response = test_client.post(
+            "/v1/chat/completions", json=valid_payload(), headers=auth()
+        )
+    assert response.status_code == 200
+    assert runtime.calls[0][1] == 12
+
+
+def test_invalid_generation_token_cap_uses_safe_default(runtime, monkeypatch):
+    monkeypatch.setenv("PYZ_MAX_NEW_TOKENS", "not-a-number")
+    with TestClient(create_app(runtime=runtime, token=TOKEN)) as test_client:
+        response = test_client.post(
+            "/v1/chat/completions", json=valid_payload(), headers=auth()
+        )
+    assert response.status_code == 200
+    assert runtime.calls[0][1] == 64
