@@ -4,6 +4,8 @@ import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.List;
 import static org.junit.Assert.*;
 
@@ -69,6 +71,48 @@ public class AgentOrchestratorTest {
         String reviewInput = provider.userInputs.get(2);
         assertTrue(reviewInput.contains("result-1"));
         assertFalse(reviewInput.contains("result-2"));
+    }
+
+    @Test public void routesSpecialistRolesToSeparateProviders() throws Exception {
+        FakeProvider plannerProvider = new FakeProvider();
+        FakeProvider reviewerProvider = new FakeProvider();
+        Map<AgentRole, ModelProvider> overrides = new EnumMap<>(AgentRole.class);
+        overrides.put(AgentRole.REVIEWER, reviewerProvider);
+        AgentProviderRouter router = new AgentProviderRouter(plannerProvider, overrides);
+        AgentTaskGraph graph = new AgentTaskGraph(Arrays.asList(
+            new AgentTaskGraph.Task("plan", AgentRole.PLANNER, Collections.<String>emptyList()),
+            new AgentTaskGraph.Task("review", AgentRole.REVIEWER, Collections.singletonList("plan"))
+        ));
+
+        AgentOrchestrator.RunResult result = AgentOrchestrator.usingRouter(router)
+            .run("Build a feature", graph, null, null);
+
+        assertEquals(2, result.getOutputs().size());
+        assertEquals(1, plannerProvider.prompts.size());
+        assertEquals(1, reviewerProvider.prompts.size());
+        assertTrue(plannerProvider.prompts.get(0).contains("PROJECT MANAGER"));
+        assertTrue(reviewerProvider.prompts.get(0).contains("INDEPENDENT CODE REVIEWER"));
+        assertTrue(reviewerProvider.userInputs.get(0).contains("result-1"));
+    }
+
+    @Test public void rejectsUnavailableRoleSpecificProvider() throws Exception {
+        FakeProvider fallback = new FakeProvider();
+        ModelProvider unavailableReviewer = new FakeProvider() {
+            @Override public boolean isReady() { return false; }
+        };
+        Map<AgentRole, ModelProvider> overrides = new EnumMap<>(AgentRole.class);
+        overrides.put(AgentRole.REVIEWER, unavailableReviewer);
+        AgentTaskGraph graph = new AgentTaskGraph(Collections.singletonList(
+            new AgentTaskGraph.Task("review", AgentRole.REVIEWER, Collections.<String>emptyList())
+        ));
+        try {
+            AgentOrchestrator.usingRouter(new AgentProviderRouter(fallback, overrides))
+                .run("Review this", graph, null, null);
+            fail("Expected unavailable role provider rejection");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("Reviewer"));
+            assertTrue(fallback.prompts.isEmpty());
+        }
     }
 
     @Test public void rejectsUnknownDependenciesAndCycles() {
