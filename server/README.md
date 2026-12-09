@@ -11,6 +11,8 @@ This directory contains a minimal authenticated Transformers/PyTorch inference g
 - The public alias defaults to `pyz` and can be changed with `PYZ_MODEL_NAME`.
 - Chat and model-list endpoints require bearer authentication.
 - The Android client supports an optional bearer token, stored encrypted with Android Keystore-backed AES/GCM.
+- A process-local sliding-window rate limit defaults to 60 authenticated requests per 60 seconds.
+- Inference admission is bounded; the default allows one active generation and returns HTTP 503 with `Retry-After` rather than building an unbounded in-process queue.
 - Streaming is explicitly rejected; the current Android provider expects a complete JSON response.
 
 ## Local setup
@@ -27,7 +29,7 @@ export PYZ_MODEL_NAME="pyz"
 uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
-For Android access, configure the app with a trusted HTTPS URL ending in `/v1/chat/completions`, model alias `pyz`, and the matching bearer token. The current gateway is a prototype: do not expose it publicly until rate limits, resource controls, deployment hardening, monitoring, and TLS termination have been configured.
+For Android access, configure the app with a trusted HTTPS URL ending in `/v1/chat/completions`, model alias `pyz`, and the matching bearer token. The gateway is still a prototype: deploy behind trusted TLS, restrict network access, and add monitoring, token rotation/revocation, and host-level resource controls before public use.
 
 Never commit `PYZ_API_TOKEN`, private model credentials, or personal chat data. Prefer a local model directory or a model whose license and access terms you have checked. The model is not bundled in the APK.
 
@@ -43,11 +45,11 @@ GitHub Actions runs syntax checks and gateway tests without downloading model we
 
 ## Current limitations
 
+- Rate limiting is process-local and global to the one configured bearer token; multiple workers do not share counters. It is not a substitute for a shared gateway-level limiter.
 - Prototype bearer-token auth only; no per-user identity, rotation flow, or revocation list.
-- No rate limiting, per-user quotas, bounded request queue, streaming, tool calls, embeddings, RAG, or distributed workers.
+- No distributed queue, streaming, tool calls, embeddings, RAG, or distributed workers.
 - No model registry or automatic license verification.
 - Health endpoint is a simple readiness indicator, not full observability.
-- Generation is synchronous and serialized by a process-local runtime lock.
 - CPU inference may be slow. A temporary free GPU notebook is not an always-on host.
 - The app currently uses a non-streaming HTTP response and a long read timeout.
 - The project has not yet deployed a persistent model server or performed a real model-quality evaluation.
