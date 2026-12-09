@@ -1,35 +1,38 @@
-# FreeAI Android Studio
+# FreeAI Agent Studio
 
-Bộ khung phát triển ứng dụng Android miễn phí, ưu tiên làm việc trên điện thoại Android.
+Bộ điều phối quy trình làm ứng dụng Android bằng nhiều AI, ưu tiên thao tác trực tiếp trên điện thoại và không yêu cầu AI API key.
 
-## Mục tiêu
-- Dùng các AI có giao diện web/app miễn phí theo cách thủ công hoặc bán tự động, không cần AI API key.
-- Chia vai trò: UI Designer, Android Developer, Code Reviewer.
-- GitHub là nơi lưu mã nguồn và trao đổi thay đổi.
-- GitHub Actions tự build APK Debug khi push code.
+## Cách hoạt động
 
-> Lưu ý: Không có API key thì không thể tự động gọi các mô hình AI từ workflow. Bạn gửi yêu cầu cho từng AI, lấy kết quả rồi đưa thay đổi vào GitHub. GitHub Actions chỉ build/test code, không phải AI.
+Ứng dụng hỗ trợ mở ChatGPT, Gemini, Claude hoặc DeepSeek. Khi bấm **Sao chép prompt + mở AI đã chọn**, ứng dụng sao chép nhiệm vụ vào clipboard rồi mở app AI (nếu đã cài) hoặc trang web tương ứng.
 
-## Quy trình
-1. Mở `agent-prompts/UI-DESIGNER.md`, gửi prompt cho AI thiết kế.
-2. Đưa mô tả/ảnh giao diện và yêu cầu chức năng cho AI lập trình theo `agent-prompts/ANDROID-DEVELOPER.md`.
-3. Gửi diff hoặc các file đã sửa cho AI kiểm tra theo `agent-prompts/CODE-REVIEWER.md`.
-4. Commit/push code lên nhánh `main`.
-5. Vào tab **Actions** để xem build. APK nằm trong artifact **FreeAI-Debug-APK**.
+Người dùng dán prompt và gửi trong AI. Khi có kết quả, quay lại FreeAI, dán vào ô kết quả và lưu. Những bước sau tự ghép các kết quả đã lưu vào prompt mới.
 
-## Build trên GitHub
-Workflow: `.github/workflows/android-build.yml`
-- Chạy khi push lên `main` hoặc chạy thủ công từ Actions.
-- Build lệnh `gradle assembleDebug`.
-- Upload APK dưới dạng artifact trong 14 ngày.
+## Pipeline
 
-## Dùng trên Android
-Có thể sửa file bằng GitHub web trên điện thoại. Không cần PC. Không đưa mật khẩu, token, API key hoặc dữ liệu riêng tư vào prompt/commit.
+1. Project Manager: phân tích yêu cầu, lập kế hoạch.
+2. UI/UX: đặc tả màn hình và luồng trải nghiệm.
+3. Android Developer: viết Java Android và hướng dẫn thay file.
+4. Code Reviewer: kiểm tra độc lập, tìm lỗi.
+5. Bug Fixer: sửa lỗi dựa trên báo cáo review.
+6. Release/Build: checklist build và kiểm thử APK.
 
-## Cấu trúc
-- `app/`: ứng dụng Android mẫu Java.
-- `agent-prompts/`: prompt cho 3 vai trò AI.
-- `.github/workflows/`: tự động build APK.
+## Giới hạn cần biết
 
-## Bắt đầu
-Mở `app/src/main/java/com/example/freeai/MainActivity.java` để thay giao diện mẫu. Xem `agent-prompts/PROJECT-BRIEF.md` để mô tả ứng dụng cần làm.
+- Không có API key: ứng dụng không thể tự gọi model nền, tự đọc câu trả lời trong app AI khác hoặc tự gửi tin nhắn.
+- Clipboard + mở app được tự động; thao tác dán/gửi do người dùng thực hiện. Tự động thao tác giao diện bằng Accessibility có thể không ổn định, cần quyền nhạy cảm và không được bật ngầm.
+- GitHub Actions là hệ thống build, không phải AI. Workflow build APK khi push lên nhánh main.
+- Kết quả AI được lưu cục bộ trong SharedPreferences của ứng dụng. Không lưu thông tin bí mật hoặc khóa truy cập trong prompt.
+
+## Build
+
+GitHub Actions workflow: `.github/workflows/android-build.yml`
+- Trigger: push lên `main` hoặc chạy thủ công.
+- Lệnh: `gradle assembleDebug --no-daemon`
+- Artifact: `FreeAI-Debug-APK`
+
+## Yêu cầu
+
+- Android minSdk 23.
+- Java Android native.
+- Có thể dùng app AI hoặc web AI; cần đăng nhập riêng trong dịch vụ AI nếu dịch vụ yêu cầu.
