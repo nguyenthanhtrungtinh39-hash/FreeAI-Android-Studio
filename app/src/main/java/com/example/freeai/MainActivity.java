@@ -59,29 +59,53 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("pyzagent",MODE_PRIVATE);showApp();}
     void showApp(){
         root=col();
-        GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(11,18,29),Color.rgb(8,11,17),Color.rgb(17,16,29)});
-        root.setBackground(backdrop);
-        root.setPadding(dp(16),dp(12),dp(16),dp(8));
+        root.setBackgroundColor(Color.rgb(10,13,18));
+        root.setPadding(dp(12),dp(8),dp(12),dp(6));
+
         topBar=row();
-        ImageView mark=new ImageView(this);mark.setImageResource(R.drawable.pyz_launcher);mark.setScaleType(ImageView.ScaleType.CENTER_CROP);mark.setBackground(shape(Color.argb(225,31,40,66),16,Color.argb(190,112,139,255)));mark.setClipToOutline(true);mark.setElevation(dp(7));
-        topBar.addView(mark,lp(42,42));
-        LinearLayout brand=col();TextView title=text("PyzAgent",18,FG,true);brand.addView(title);
-        brand.addView(text("AI WORKSPACE",9,MUTED,true));
-        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);bp.leftMargin=dp(11);topBar.addView(brand,bp);
-        TextView state=pill(LocalLlmBridge.isLoaded()?"● LOCAL AI READY":"● LOCAL AI",ACCENT);topBar.addView(state);
-        root.addView(topBar);space(root,16);
-        content=col();ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.addView(content);
+        topBar.setPadding(dp(5),dp(5),dp(5),dp(10));
+        ImageView mark=new ImageView(this);
+        mark.setImageResource(R.drawable.pyz_launcher);
+        mark.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        topBar.addView(mark,lp(34,34));
+        LinearLayout brand=col();
+        brand.addView(text("PyzAgent",16,FG,true));
+        brand.addView(text(LocalLlmBridge.isLoaded()?"Local model ready":"Local AI · Offline",10,MUTED,false));
+        LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);
+        bp.leftMargin=dp(10);topBar.addView(brand,bp);
+        TextView menu=pill("⋯",FG);
+        menu.setOnClickListener(v->{activeTab="Models";showApp();});
+        topBar.addView(menu);
+        root.addView(topBar);
+
+        content=col();
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        scroll.addView(content);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+
         buildTab();
-        LinearLayout nav=row();nav.setPadding(dp(3),dp(8),dp(3),dp(5));nav.setBackground(shape(Color.argb(225,24,32,45),24,Color.argb(165,112,139,164)));nav.setElevation(dp(8));
+
+        LinearLayout nav=row();
+        nav.setPadding(dp(4),dp(4),dp(4),dp(4));
+        nav.setBackground(shape(Color.rgb(19,24,33),22,Color.rgb(48,57,70)));
         String[] tabs={"Chat","Agents","Files","Models"};
-        for(String tab:tabs){
-            TextView item=text((activeTab.equals(tab)?"● ":"")+tab,12,activeTab.equals(tab)?ACCENT:MUTED,true);
-            item.setGravity(Gravity.CENTER);item.setPadding(dp(3),dp(12),dp(3),dp(12));
+        String[] icons={"◉","✦","▤","⚙"};
+        for(int i=0;i<tabs.length;i++){
+            final String tab=tabs[i];
+            LinearLayout item=col();item.setGravity(Gravity.CENTER);
+            TextView icon=text(icons[i],16,activeTab.equals(tab)?ACCENT:MUTED,true);
+            TextView label=text(tab,10,activeTab.equals(tab)?FG:MUTED,true);
+            item.addView(icon);item.addView(label);
+            item.setPadding(dp(4),dp(6),dp(4),dp(6));
             item.setOnClickListener(v->{activeTab=tab;showApp();});
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);nav.addView(item,p);
+            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
+            nav.addView(item,p);
         }
-        space(root,8);root.addView(nav);setContentView(root);
+        space(root,5);
+        root.addView(nav);
+        setContentView(root);
     }
     void heading(String title,String sub){
         content.addView(text(title,25,FG,true));space(content,5);
@@ -97,39 +121,86 @@ public class MainActivity extends Activity {
         else buildModels();
     }
     void buildChat(){
-        heading("AI Workspace", "Một lõi AI local cho hội thoại, lập trình và sáng tạo.");
-        LinearLayout hero=panel();hero.setBackground(shape(Color.argb(205,24,27,53),25,Color.argb(175,133,105,255)));
-        LinearLayout heroRow=row();ImageView heroMark=new ImageView(this);heroMark.setImageResource(R.drawable.pyz_launcher);heroMark.setScaleType(ImageView.ScaleType.CENTER_CROP);heroRow.addView(heroMark,lp(58,58));
-        LinearLayout heroText=col();heroText.addView(text("PyzAgent",20,FG,true));heroText.addView(text("THE LOCAL AI WORKSPACE",9,PURPLE,true));LinearLayout.LayoutParams htp=new LinearLayout.LayoutParams(0,-2,1);htp.leftMargin=dp(12);heroRow.addView(heroText,htp);heroRow.addView(pill(LocalLlmBridge.isLoaded()?"CORE READY":"CORE STANDBY",ACCENT));hero.addView(heroRow);space(hero,10);hero.addView(text("Chat · Code · Plan · Multi-Agent",12,MUTED,false));content.addView(hero);space(content,14);
-        LinearLayout chips=row();chips.addView(pill("PROJECT  "+prefs.getString("project","Untitled project"),ACCENT));
-        content.addView(chips);space(content,14);
-        LinearLayout modes=row();
-        String[] ms={"Ask","Code","Plan"};
-        for(String m:ms){TextView t=pill((mode.equals(m)?"✓ ":"")+m,mode.equals(m)?ACCENT:MUTED);
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);p.rightMargin=dp(7);modes.addView(t,p);
-            t.setOnClickListener(v->{mode=m;showApp();});}
-        content.addView(modes);space(content,14);
-        LinearLayout transcript=panel();
-        transcript.addView(text("✳  PYZAGENT",11,ACCENT,true));space(transcript,9);
-        transcript.addView(text("Mình có thể hỗ trợ lập kế hoạch và viết code bằng model GGUF đang chạy trên điện thoại. Nhập model trong mục Models để bắt đầu.",14,FG,false));
-        space(transcript,13);
+        LinearLayout intro=col();
+        intro.setPadding(dp(8),dp(12),dp(8),dp(8));
+        intro.setGravity(Gravity.CENTER_HORIZONTAL);
+        if(prefs.getString("chat_history","").isEmpty()){
+            ImageView avatar=new ImageView(this);
+            avatar.setImageResource(R.drawable.pyz_launcher);
+            avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            intro.addView(avatar,lp(58,58));
+            space(intro,12);
+            intro.addView(text("Ở đây để giúp bạn.",22,FG,true));
+            space(intro,5);
+            intro.addView(text("Hỏi bất cứ điều gì hoặc bắt đầu viết code.",12,MUTED,false));
+        }else{
+            LinearLayout modeRow=row();
+            TextView modeLabel=pill("Chế độ: "+mode+"  ▾",ACCENT);
+            modeLabel.setOnClickListener(v->{
+                String[] options={"Ask","Code","Plan"};
+                new AlertDialog.Builder(this).setTitle("Chọn chế độ")
+                    .setItems(options,(dialog,which)->{mode=options[which];showApp();}).show();
+            });
+            modeRow.addView(modeLabel);
+            intro.addView(modeRow);
+        }
+        content.addView(intro);
+
         String history=prefs.getString("chat_history","");
         if(!history.isEmpty()){
-            TextView h=text(history,13,MUTED,false);h.setLineSpacing(dp(4),1f);transcript.addView(h);
+            String[] blocks=history.split("\\n\\n");
+            for(String block:blocks){
+                if(block.trim().isEmpty())continue;
+                boolean user=block.startsWith("YOU")||block.startsWith("YOU  ·");
+                LinearLayout bubble=col();
+                bubble.setPadding(dp(13),dp(10),dp(13),dp(10));
+                bubble.setBackground(shape(user?Color.rgb(35,43,55):Color.rgb(10,13,18),18,
+                    user?Color.rgb(52,64,80):Color.TRANSPARENT));
+                TextView body=text(block.replaceFirst("^(YOU\\s*·\\s*|PYZAGENT\\s*·\\s*LOCAL\\s*)",""),14,FG,false);
+                body.setLineSpacing(dp(3),1f);
+                bubble.addView(body);
+                LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(
+                    user?dp(300):-1,-2);
+                bp.gravity=user?Gravity.RIGHT:Gravity.LEFT;
+                bp.leftMargin=user?dp(36):dp(2);
+                bp.rightMargin=user?dp(2):dp(28);
+                bp.bottomMargin=dp(11);
+                content.addView(bubble,bp);
+            }
         }
-        content.addView(transcript);space(content,12);
-        if(!attachedName.isEmpty()){content.addView(pill("📎  "+attachedName,ACCENT));space(content,8);}
-        LinearLayout compose=panel();
-        composer=edit("Nhắn tin cho PyzAgent… mô tả việc bạn muốn làm",4);
-        compose.addView(composer,lp(-1,-2));space(compose,10);
+
+        LinearLayout composerDock=col();
+        composerDock.setPadding(dp(2),dp(8),dp(2),dp(8));
+        composerDock.setBackgroundColor(Color.rgb(10,13,18));
+        LinearLayout compose=col();
+        compose.setPadding(dp(12),dp(9),dp(10),dp(9));
+        compose.setBackground(shape(Color.rgb(27,33,43),25,Color.rgb(66,77,93)));
+        composer=edit("Nhắn tin cho PyzAgent",3);
+        composer.setBackgroundColor(Color.TRANSPARENT);
+        composer.setPadding(dp(5),dp(5),dp(5),dp(5));
+        compose.addView(composer,lp(-1,-2));
+
         LinearLayout tools=row();
-        Button attach=button("＋ File",false);attach.setOnClickListener(v->pickFile());tools.addView(attach);
-        TextView local=pill("LOCAL AI · OFFLINE",ACCENT);tools.addView(local,new LinearLayout.LayoutParams(0,dp(46),1));
-        Button send=button("Gửi  ↑",true);LinearLayout.LayoutParams sb=lp(-2,46);sb.leftMargin=dp(6);tools.addView(send,sb);
+        TextView attach=text("＋",24,MUTED,true);
+        attach.setGravity(Gravity.CENTER);
+        attach.setOnClickListener(v->pickFile());
+        tools.addView(attach,lp(42,42));
+        TextView modeChip=pill(mode+"  ▾",ACCENT);
+        modeChip.setOnClickListener(v->{
+            String[] options={"Ask","Code","Plan"};
+            new AlertDialog.Builder(this).setTitle("Chọn chế độ")
+                .setItems(options,(dialog,which)->{mode=options[which];showApp();}).show();
+        });
+        LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,dp(38),1);
+        mp.leftMargin=dp(5);tools.addView(modeChip,mp);
+        Button send=button("↑",true);
+        send.setTextSize(20);
+        LinearLayout.LayoutParams sp=lp(44,44);sp.leftMargin=dp(7);
+        tools.addView(send,sp);
         send.setOnClickListener(v->sendToModel());
-        compose.addView(tools);content.addView(compose);space(content,12);
-        content.addView(text("MẸO",10,MUTED,true));space(content,6);
-        content.addView(text("Code mode phù hợp yêu cầu lập trình. Plan mode dùng để phân tích và chia nhỏ công việc trước khi sửa dự án.",11,MUTED,false));
+        compose.addView(tools);
+        composerDock.addView(compose);
+        root.addView(composerDock);
     }
     void buildAgents(){
         heading("Agent team","Sáu vai trò tuần tự, dùng chung model GGUF local.");
