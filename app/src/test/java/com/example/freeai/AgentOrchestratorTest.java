@@ -3,13 +3,15 @@ package com.example.freeai;
 import org.junit.Test;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import static org.junit.Assert.*;
 
-/** Regression tests for the model-independent orchestration contract. */
+/** Regression tests for dependency-aware, model-independent orchestration. */
 public class AgentOrchestratorTest {
     private static class FakeProvider implements ModelProvider {
         final List<String> prompts = new ArrayList<>();
+        final List<String> userInputs = new ArrayList<>();
         boolean failOnSecond;
         @Override public String getId() { return "fake-test"; }
         @Override public String getDisplayName() { return "Fake test provider"; }
@@ -17,6 +19,7 @@ public class AgentOrchestratorTest {
         @Override public String generate(String systemPrompt, List<ChatTurn> turns,
                                          CancellationToken cancellation) throws Exception {
             prompts.add(systemPrompt);
+            userInputs.add(turns.get(0).getContent());
             if (failOnSecond && prompts.size() == 2) throw new IllegalStateException("simulated failure");
             assertEquals(1, turns.size());
             assertEquals(ChatTurn.Role.USER, turns.get(0).getRole());
@@ -27,18 +30,74 @@ public class AgentOrchestratorTest {
 
     @Test public void runsRolesSequentiallyAndPreservesOutputs() throws Exception {
         FakeProvider provider = new FakeProvider();
-        AgentOrchestrator orchestrator = new AgentOrchestrator(provider);
-        AgentOrchestrator.RunResult result = orchestrator.run(
+        AgentOrchestrator.RunResult result = new AgentOrchestrator(provider).run(
             "Build a sample Android screen",
-            Arrays.asList(AgentRole.PLANNER, AgentRole.REVIEWER),
-            null, null
-        );
+            Arrays.asList(AgentRole.PLANNER, AgentRole.REVIEWER), null, null);
         assertEquals(2, result.getOutputs().size());
         assertEquals("result-1", result.getOutputs().get(0).getContent());
         assertEquals("result-2", result.getOutputs().get(1).getContent());
+        assertEquals("step-1", result.getOutputs().get(0).getTaskId());
         assertTrue(provider.prompts.get(0).contains("PROJECT MANAGER"));
         assertTrue(provider.prompts.get(1).contains("INDEPENDENT CODE REVIEWER"));
+        assertTrue(provider.userInputs.get(1).contains("result-1"));
         assertNotNull(result.getRunId());
+    }
+
+    @Test public void executesGraphInTopologicalOrder() throws Exception {
+        FakeProvider provider = new FakeProvider();
+        AgentTaskGraph graph = new AgentTaskGraph(Arrays.asList(
+            new AgentTaskGraph.Task("review", AgentRole.REVIEWER, Collections.singletonList("design")),
+            new AgentTaskGraph.Task("design", AgentRole.UI_DESIGNER, Collections.singletonList("plan")),
+            new AgentTaskGraph.Task("plan", AgentRole.PLANNER, Collections.<String>emptyList())
+        ));
+        AgentOrchestrator.RunResult result = new AgentOrchestrator(provider).run(
+            "Build app", graph, null, null);
+        assertEquals(Arrays.asList("plan", "design", "review"), Arrays.asList(
+            result.getOutputs().get(0).getTaskId(),
+            result.getOutputs().get(1).getTaskId(),
+            result.getOutputs().get(2).getTaskId()));
+    }
+
+    @Test public void passesOnlyDeclaredDependencyOutputs() throws Exception {
+        FakeProvider provider = new FakeProvider();
+        AgentTaskGraph graph = new AgentTaskGraph(Arrays.asList(
+            new AgentTaskGraph.Task("first", AgentRole.PLANNER, Collections.<String>emptyList()),
+            new AgentTaskGraph.Task("independent", AgentRole.UI_DESIGNER, Collections.<String>emptyList()),
+            new AgentTaskGraph.Task("review", AgentRole.REVIEWER, Collections.singletonList("first"))
+        ));
+        new AgentOrchestrator(provider).run("Build app", graph, null, null);
+        String reviewInput = provider.userInputs.get(2);
+        assertTrue(reviewInput.contains("result-1"));
+        assertFalse(reviewInput.contains("result-2"));
+    }
+
+    @Test public void rejectsUnknownDependenciesAndCycles() {
+        try {
+            new AgentTaskGraph(Arrays.asList(
+                new AgentTaskGraph.Task("a", AgentRole.PLANNER, Collections.singletonList("missing"))));
+            fail("Expected unknown dependency rejection");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("Unknown dependency"));
+        }
+        try {
+            new AgentTaskGraph(Arrays.asList(
+                new AgentTaskGraph.Task("a", AgentRole.PLANNER, Collections.singletonList("b")),
+                new AgentTaskGraph.Task("b", AgentRole.REVIEWER, Collections.singletonList("a"))));
+            fail("Expected cycle rejection");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("cycle"));
+        }
+    }
+
+    @Test public void rejectsDuplicateTaskIds() {
+        try {
+            new AgentTaskGraph(Arrays.asList(
+                new AgentTaskGraph.Task("same", AgentRole.PLANNER, Collections.<String>emptyList()),
+                new AgentTaskGraph.Task("same", AgentRole.REVIEWER, Collections.<String>emptyList())));
+            fail("Expected duplicate task rejection");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(expected.getMessage().contains("Duplicate task id"));
+        }
     }
 
     @Test public void stopsPipelineWhenProviderFails() throws Exception {
@@ -48,12 +107,11 @@ public class AgentOrchestratorTest {
             new AgentOrchestrator(provider).run(
                 "Test failure handling",
                 Arrays.asList(AgentRole.PLANNER, AgentRole.REVIEWER, AgentRole.BUILD_AGENT),
-                null, null
-            );
+                null, null);
             fail("Expected provider failure");
         } catch (IllegalStateException expected) {
             assertEquals("simulated failure", expected.getMessage());
-            assertEquals("Pipeline must stop after the failed role", 2, provider.prompts.size());
+            assertEquals(2, provider.prompts.size());
         }
     }
 
@@ -66,7 +124,6 @@ public class AgentOrchestratorTest {
         } catch (IllegalArgumentException expected) {
             assertTrue(expected.getMessage().contains("empty"));
         }
-
         ModelProvider unavailable = new FakeProvider() {
             @Override public boolean isReady() { return false; }
         };
@@ -99,9 +156,7 @@ public class AgentOrchestratorTest {
         try {
             new AgentOrchestrator(provider).run(
                 "Cancellation test",
-                Arrays.asList(AgentRole.PLANNER, AgentRole.REVIEWER),
-                cancelled, null
-            );
+                Arrays.asList(AgentRole.PLANNER, AgentRole.REVIEWER), cancelled, null);
             fail("Expected cancellation");
         } catch (InterruptedException expected) {
             assertTrue(provider.prompts.isEmpty());
