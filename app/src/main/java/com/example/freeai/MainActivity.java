@@ -280,6 +280,7 @@ public class MainActivity extends Activity {
         resultInput.setPadding(dp(14), dp(13), dp(14), dp(13));
         resultInput.setBackground(shape(Color.WHITE, 16));
         root.addView(resultInput, new LinearLayout.LayoutParams(-1, -2));
+        loadStageResult();
         space(root, 8);
         Button saveResult = button("Lưu kết quả công đoạn này");
         saveResult.setOnClickListener(v -> saveResult());
