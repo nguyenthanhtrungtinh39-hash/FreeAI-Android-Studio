@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-es>
     <application
         android:allowBackup="false"
+        android:icon="@drawable/pyz_launcher"
+        android:roundIcon="@drawable/pyz_launcher"
         android:label="PyzAgent"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
