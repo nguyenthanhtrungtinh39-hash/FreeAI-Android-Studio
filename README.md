@@ -1,4 +1,4 @@
-# FreeAI Agent Studio
+# PyzAgent
 
 Bộ điều phối quy trình làm ứng dụng Android bằng nhiều AI, ưu tiên thao tác trực tiếp trên điện thoại và không yêu cầu AI API key.
 
@@ -6,7 +6,7 @@ Bộ điều phối quy trình làm ứng dụng Android bằng nhiều AI, ưu 
 
 Ứng dụng hỗ trợ mở ChatGPT, Gemini, Claude hoặc DeepSeek. Khi bấm **Sao chép prompt + mở AI đã chọn**, ứng dụng sao chép nhiệm vụ vào clipboard rồi mở app AI (nếu đã cài) hoặc trang web tương ứng.
 
-Người dùng dán prompt và gửi trong AI. Khi có kết quả, quay lại FreeAI, dán vào ô kết quả và lưu. Những bước sau tự ghép các kết quả đã lưu vào prompt mới.
+Người dùng dán prompt và gửi trong AI. Khi có kết quả, quay lại PyzAgent, dán vào ô kết quả và lưu. Những bước sau tự ghép các kết quả đã lưu vào prompt mới.
 
 ## Pipeline
 
@@ -29,7 +29,7 @@ Người dùng dán prompt và gửi trong AI. Khi có kết quả, quay lại F
 GitHub Actions workflow: `.github/workflows/android-build.yml`
 - Trigger: push lên `main` hoặc chạy thủ công.
 - Lệnh: `gradle assembleDebug --no-daemon`
-- Artifact: `FreeAI-Debug-APK`
+- Artifact: `PyzAgent-Debug-APK`
 
 ## Yêu cầu
 
