@@ -366,12 +366,17 @@ public class MainActivity extends Activity {
             catch(Throwable e){runOnUiThread(()->toast("Nạp model thất bại: "+e.getMessage()));}
         });
     }
-    String buildPrompt(String user){
+    String buildPrompt(String user,String priorHistory){
         String context="Bạn là trợ lý coding trong PyzAgent. Làm rõ yêu cầu, không bịa việc đã thực hiện. Ưu tiên Android Java minSdk 24. Khi đề xuất sửa code, nêu file, patch và cách kiểm thử.\nChế độ: "+mode+"\nDự án: "+prefs.getString("project","Untitled project")+"\n";
         if(!attachedName.isEmpty())context+="Tệp người dùng đã chọn: "+attachedName+" (hiện app mới ghi nhận tên tệp, chưa trích xuất nội dung).\n";
         if("Plan".equals(mode))context+="Lập kế hoạch theo từng bước, kiến trúc, rủi ro và tiêu chí nghiệm thu.\n";
         else if("Code".equals(mode))context+="Hãy đóng vai coding agent: phân tích, nêu file cần thay đổi, cung cấp patch đầy đủ và test.\n";
-        return context+"YÊU CẦU NGƯỜI DÙNG:\n"+user;
+        if(priorHistory!=null&&!priorHistory.trim().isEmpty()){
+            String recent=priorHistory;
+            if(recent.length()>3500)recent=recent.substring(recent.length()-3500);
+            context+="LỊCH SỬ HỘI THOẠI GẦN ĐÂY (dùng để giữ ngữ cảnh, ưu tiên yêu cầu mới nhất):\\n"+recent+"\\n";
+        }
+        return context+"YÊU CẦU NGƯỜI DÙNG:\\n"+user;
     }
     void sendToModel(){
         String message=composer.getText().toString().trim();
@@ -380,11 +385,12 @@ public class MainActivity extends Activity {
         if(path.isEmpty()||!new File(path).isFile()){toast("Hãy nhập model GGUF trong mục Models trước");return;}
         if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model trong mục Models trước");return;}
         String history=prefs.getString("chat_history","");
+        String priorHistory=history;
         history+=(history.isEmpty()?"":"\n\n")+"YOU  ·  "+message;
         if(history.length()>10000)history=history.substring(history.length()-10000);
         prefs.edit().putString("chat_history",history).putString("last_user_request",message).apply();
         composer.setEnabled(false);toast("PyzAgent đang suy luận trên thiết bị…");
-        final String prompt=buildPrompt(message);
+        final String prompt=buildPrompt(message,priorHistory);
         aiExecutor.execute(()->{
             try{
                 String answer=LocalLlmBridge.generate(prompt);
