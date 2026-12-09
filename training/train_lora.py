@@ -15,19 +15,7 @@ from transformers import (
     TrainingArguments,
 )
 from peft import LoraConfig, TaskType, get_peft_model
-
-
-def read_jsonl(path: Path):
-    rows = []
-    for line_no, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
-        if raw.strip():
-            item = json.loads(raw)
-            if not isinstance(item, dict) or not isinstance(item.get("messages"), list):
-                raise ValueError(f"{path}:{line_no}: expected messages array")
-            rows.append(item)
-    if not rows:
-        raise ValueError(f"No records found in {path}")
-    return rows
+from validate_dataset import validate_datasets
 
 
 def encode_record(record, tokenizer, max_length):
@@ -86,9 +74,19 @@ def main():
 
     if args.max_length < 128 or args.batch_size < 1 or args.gradient_accumulation < 1:
         parser.error("max-length must be >=128 and batch/gradient accumulation must be positive")
+    if args.epochs <= 0 or args.learning_rate <= 0:
+        parser.error("epochs and learning-rate must be positive")
+    if args.lora_r < 1 or args.lora_alpha < 1:
+        parser.error("lora-r and lora-alpha must be positive")
+    if not 0.0 <= args.lora_dropout < 1.0:
+        parser.error("lora-dropout must be in [0, 1)")
+    target_modules = [name.strip() for name in args.target_modules.split(",") if name.strip()]
+    if not target_modules:
+        parser.error("at least one target module is required")
 
-    train_rows = read_jsonl(args.train)
-    validation_rows = read_jsonl(args.validation)
+    train_rows, validation_rows, data_errors = validate_datasets(args.train, args.validation)
+    if data_errors:
+        parser.error("dataset validation failed: " + "; ".join(data_errors))
     tokenizer = AutoTokenizer.from_pretrained(args.model, use_fast=True)
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
@@ -119,7 +117,7 @@ def main():
         r=args.lora_r,
         lora_alpha=args.lora_alpha,
         lora_dropout=args.lora_dropout,
-        target_modules=[name.strip() for name in args.target_modules.split(",") if name.strip()],
+        target_modules=target_modules,
         bias="none",
     )
     model = get_peft_model(model, lora)
