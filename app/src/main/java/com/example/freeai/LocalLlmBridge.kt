@@ -13,8 +13,7 @@ object LocalLlmBridge {
     @Volatile private var loadedModel: LlamaModel? = null
 
     @JvmStatic
-    @Synchronized
-    fun isLoaded(): Boolean = loadedModel?.isLoaded == true
+    fun isLoaded(): Boolean = loadedModel != null
 
     @JvmStatic
     @Synchronized
@@ -26,7 +25,7 @@ object LocalLlmBridge {
             Llama.loadModel(
                 modelPath = path,
                 config = LlamaConfig(
-                    contextSize = 1536,
+                    contextSize = 1024,
                     threads = threads,
                     gpuLayers = 0
                 )
@@ -53,7 +52,7 @@ object LocalLlmBridge {
                 model = model,
                 prompt = prompt,
                 systemPrompt = systemPrompt,
-                maxTokens = 160
+                maxTokens = 96
             )
             result.text.trim()
         }
