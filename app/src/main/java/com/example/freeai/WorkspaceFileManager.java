@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * App-private project workspace. Agent tools can use this class to create,
@@ -39,19 +40,35 @@ public final class WorkspaceFileManager {
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
             throw new IllegalStateException("Cannot create parent directory");
         }
-        File temp = new File(target.getParentFile(), target.getName() + ".tmp");
-        try (OutputStreamWriter writer = new OutputStreamWriter(
-                new FileOutputStream(temp), StandardCharsets.UTF_8)) {
-            writer.write(content == null ? "" : content);
-            writer.flush();
-        }
-        if (target.exists() && !target.delete()) {
-            temp.delete();
-            throw new IllegalStateException("Cannot replace " + relativePath);
-        }
-        if (!temp.renameTo(target)) {
-            temp.delete();
-            throw new IllegalStateException("Cannot finish writing " + relativePath);
+
+        File temp = new File(parent, target.getName() + "." + UUID.randomUUID() + ".tmp");
+        File backup = new File(parent, target.getName() + "." + UUID.randomUUID() + ".bak");
+        try {
+            try (FileOutputStream stream = new FileOutputStream(temp);
+                 OutputStreamWriter writer = new OutputStreamWriter(stream, StandardCharsets.UTF_8)) {
+                writer.write(content == null ? "" : content);
+                writer.flush();
+                stream.getFD().sync();
+            }
+
+            // Never delete the previous version before the replacement is ready.
+            if (target.exists()) {
+                if (!target.renameTo(backup)) {
+                    throw new IllegalStateException("Cannot preserve previous file: " + relativePath);
+                }
+            }
+
+            if (!temp.renameTo(target)) {
+                if (backup.exists() && !backup.renameTo(target)) {
+                    throw new IllegalStateException(
+                        "Replacement failed; original file is preserved at " + backup.getAbsolutePath());
+                }
+                throw new IllegalStateException("Cannot finish writing " + relativePath);
+            }
+
+            if (backup.exists()) backup.delete();
+        } finally {
+            if (temp.exists()) temp.delete();
         }
     }
 
