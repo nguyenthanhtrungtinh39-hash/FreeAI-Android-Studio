@@ -58,7 +58,9 @@ public class MainActivity extends Activity {
     void toast(String s){Toast.makeText(this,s,Toast.LENGTH_SHORT).show();}
     @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("pyzagent",MODE_PRIVATE);showApp();}
     void showApp(){
-        root=col();\n        GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(11,18,29),Color.rgb(8,11,17),Color.rgb(17,16,29)});\n        root.setBackground(backdrop);
+        root=col();
+        GradientDrawable backdrop=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{Color.rgb(11,18,29),Color.rgb(8,11,17),Color.rgb(17,16,29)});
+        root.setBackground(backdrop);
         root.setPadding(dp(16),dp(12),dp(16),dp(8));
         topBar=row();
         TextView mark=text("✳",25,ACCENT,true);mark.setGravity(Gravity.CENTER);mark.setBackground(shape(Color.argb(225,31,64,57),16,Color.argb(190,112,204,174)));mark.setElevation(dp(5));
