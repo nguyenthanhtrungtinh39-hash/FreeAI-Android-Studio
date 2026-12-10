@@ -638,7 +638,7 @@ public class MainActivity extends Activity {
         scroll.addView(previewColumn);
         AlertDialog dialog=new AlertDialog.Builder(this)
             .setTitle("Xem trước "+changes.size()+" tệp")
-            .setMessage("Kiểm tra từng tệp. Chỉ khi bấm Áp dụng tất cả, patch mới được ghi. Tệp gốc được xác minh lại, sao lưu và rollback nếu một lần ghi thất bại.")
+            .setMessage("Kiểm tra từng tệp. Chỉ khi bấm Áp dụng tất cả, patch mới được ghi. Tệp hiện có được xác minh lại và sao lưu; tệp mới chỉ được tạo nếu chưa tồn tại. Nếu một lần ghi thất bại, các thay đổi trước đó sẽ được rollback.")
             .setView(scroll).setPositiveButton("Áp dụng tất cả",null)
             .setNegativeButton("Hủy",null).create();
         dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
@@ -654,7 +654,7 @@ public class MainActivity extends Activity {
                     new WorkspaceFileManager(this),approved,true
                 );
                 dialog.dismiss();
-                toast("Đã áp dụng "+result.getChangedPaths().size()+" tệp; bản gốc đã được sao lưu.");
+                toast("Đã áp dụng "+result.getChangedPaths().size()+" tệp; tệp gốc (nếu có) đã được sao lưu.");
                 showApp();
             }catch(Exception e){toast("Không thể áp dụng patch: "+e.getMessage());}
         }));
