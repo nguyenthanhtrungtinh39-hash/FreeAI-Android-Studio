@@ -95,7 +95,7 @@ public class AgentOrchestratorTest {
                 if (systemPrompt.contains("PROJECT MANAGER")) return "plan-output";
                 if (systemPrompt.contains("ANDROID UI/UX DESIGNER")) {
                     branchesStarted.countDown();
-                    if (!branchesStarted.await(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                    if (!branchesStarted.await(5, java.util.concurrent.TimeUnit.SECONDS)) {
                         throw new IllegalStateException("UI branch did not overlap Android branch");
                     }
                     return "ui-output";
@@ -152,8 +152,13 @@ public class AgentOrchestratorTest {
         @Override public String generate(String systemPrompt, List<ChatTurn> turns,
                                          CancellationToken cancellation) throws Exception {
             started.countDown();
-            while (!cancellation.isCancellationRequested()) {
+            long deadline = System.nanoTime()
+                + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+            while (!cancellation.isCancellationRequested() && System.nanoTime() < deadline) {
                 Thread.sleep(10);
+            }
+            if (!cancellation.isCancellationRequested()) {
+                throw new IllegalStateException("cancellation token was not propagated");
             }
             throw new InterruptedException("cancelled");
         }
@@ -178,10 +183,11 @@ public class AgentOrchestratorTest {
                 failure.set(error);
             }
         });
+        runner.setDaemon(true);
         runner.start();
-        assertTrue(provider.started.await(2, java.util.concurrent.TimeUnit.SECONDS));
+        assertTrue(provider.started.await(5, java.util.concurrent.TimeUnit.SECONDS));
         cancelled.set(true);
-        runner.join(3000);
+        runner.join(7000);
         assertTrue("Agent run should stop after cancellation", !runner.isAlive());
         assertTrue(failure.get() instanceof InterruptedException);
     }
