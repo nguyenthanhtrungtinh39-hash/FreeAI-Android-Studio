@@ -143,6 +143,37 @@ public class AgentOrchestratorTest {
         assertEquals("review-output", result.getOutputs().get(3).getContent());
     }
 
+    private static class SequentialOnlyProvider implements ModelProvider {
+        final java.util.concurrent.atomic.AtomicInteger active =
+            new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger maxActive =
+            new java.util.concurrent.atomic.AtomicInteger();
+        @Override public String getId() { return "sequential-only"; }
+        @Override public String getDisplayName() { return "Sequential-only provider"; }
+        @Override public boolean isReady() { return true; }
+        @Override public String generate(String systemPrompt, List<ChatTurn> turns,
+                                         CancellationToken cancellation) throws Exception {
+            int current = active.incrementAndGet();
+            maxActive.accumulateAndGet(current, Math::max);
+            try {
+                Thread.sleep(60);
+                return "ok";
+            } finally {
+                active.decrementAndGet();
+            }
+        }
+    }
+
+    @Test public void keepsProvidersSequentialUnlessTheyOptIn() throws Exception {
+        SequentialOnlyProvider provider = new SequentialOnlyProvider();
+        AgentTaskGraph graph = new AgentTaskGraph(Arrays.asList(
+            new AgentTaskGraph.Task("one", AgentRole.PLANNER, Collections.<String>emptyList()),
+            new AgentTaskGraph.Task("two", AgentRole.UI_DESIGNER, Collections.<String>emptyList())
+        ));
+        new AgentOrchestrator(provider).run("Sequential safety", graph, null, null);
+        assertEquals(1, provider.maxActive.get());
+    }
+
     @Test public void routesSpecialistRolesToSeparateProviders() throws Exception {
         FakeProvider plannerProvider = new FakeProvider();
         FakeProvider reviewerProvider = new FakeProvider();
