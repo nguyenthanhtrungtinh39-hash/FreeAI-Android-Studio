@@ -62,6 +62,8 @@ def test_unit_converter_converts_supported_units(value, category, source, target
         (1, "unknown", "m", "cm"),
         (-1, "temperature", "k", "c"),
         (-274, "temperature", "c", "k"),
+        (-300, "temperature", "c", "f"),
+        (-500, "temperature", "f", "c"),
         (float("inf"), "length", "m", "km"),
     ],
 )
