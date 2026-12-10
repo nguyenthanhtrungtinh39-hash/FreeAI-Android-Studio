@@ -58,14 +58,15 @@ public class WorkspacePatchApplierTest {
         originals.put("src/A.java", "class A {}");
         originals.put("src/B.java", "class B {}");
         originals.put("src/NewHelper.java", null);
-        org.json.JSONArray jsonChanges = new org.json.JSONArray();
-        jsonChanges.put(new org.json.JSONObject()
-            .put("path", "src/A.java").put("replacement", "class A { int a; }"));
-        jsonChanges.put(new org.json.JSONObject()
-            .put("path", "src/B.java").put("replacement", "class B { int b; }"));
-        jsonChanges.put(new org.json.JSONObject()
-            .put("path", "src/NewHelper.java").put("replacement", "class NewHelper {}"));
-        String json = new org.json.JSONObject().put("changes", jsonChanges).toString();
+        String q = "\\\"";
+        String json = "{" + q + "changes" + q + ":["
+            + "{" + q + "path" + q + ":" + q + "src/A.java" + q + ","
+            + q + "replacement" + q + ":" + q + "class A { int a; }" + q + "},"
+            + "{" + q + "path" + q + ":" + q + "src/B.java" + q + ","
+            + q + "replacement" + q + ":" + q + "class B { int b; }" + q + "},"
+            + "{" + q + "path" + q + ":" + q + "src/NewHelper.java" + q + ","
+            + q + "replacement" + q + ":" + q + "class NewHelper {}" + q + "}"
+            + "]}";
         java.util.List<WorkspacePatchApplier.Change> changes =
             WorkspacePatchParser.parse(json, originals);
 
