@@ -335,6 +335,7 @@ def create_app(
             messages.insert(system_index, {"role": "system", "content": protocol})
             answer = ""
             calls = 0
+            tool_trace = []
             for _ in range(request.max_tool_calls + 1):
                 try:
                     raw = active_runtime.generate(
@@ -371,6 +372,10 @@ def create_app(
                     tool_result = {"ok": True, "result": result}
                 except ToolInputError as exc:
                     tool_result = {"ok": False, "error": str(exc)}
+                tool_trace.append({
+                    "name": name if isinstance(name, str) else "invalid",
+                    "ok": tool_result["ok"],
+                })
                 messages.append({"role": "assistant", "content": raw.strip()})
                 messages.append({
                     "role": "system",
@@ -393,6 +398,7 @@ def create_app(
                 "message": {"role": "assistant", "content": answer},
                 "finish_reason": "stop",
             }],
+            "pyz_tool_trace": tool_trace,
         }
 
     @app.post("/v1/chat/completions", dependencies=[Depends(require_bearer)])
