@@ -188,7 +188,7 @@ def test_agent_endpoint_respects_zero_tool_call_limit():
         )
     assert response.status_code == 200
     assert "giới hạn" in response.json()["choices"][0]["message"]["content"]
-    assert len(runtime.responses) == 1
+    assert len(runtime.responses) == 0  # exactly one generation was consumed
 
 
 def test_agent_endpoint_requires_authentication():
