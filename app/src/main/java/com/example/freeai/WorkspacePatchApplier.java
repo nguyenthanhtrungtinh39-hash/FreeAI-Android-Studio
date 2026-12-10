@@ -21,6 +21,13 @@ public final class WorkspacePatchApplier {
 
     private WorkspacePatchApplier() { }
 
+    public interface WorkspaceAccess {
+        boolean exists(String relativePath) throws Exception;
+        String readText(String relativePath) throws Exception;
+        void writeText(String relativePath, String content) throws Exception;
+        boolean delete(String relativePath) throws Exception;
+    }
+
     public static final class Change {
         public final String path;
         /** Exact original content, or null when the file must not yet exist. */
@@ -61,7 +68,7 @@ public final class WorkspacePatchApplier {
         }
     }
 
-    public static Result apply(WorkspaceFileManager workspace, List<Change> changes,
+    public static Result apply(WorkspaceAccess workspace, List<Change> changes,
                                boolean userApproved) throws Exception {
         if (workspace == null) throw new IllegalArgumentException("Workspace is required");
         if (!userApproved) throw new SecurityException("User approval is required before applying changes");
