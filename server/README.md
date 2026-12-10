@@ -59,7 +59,7 @@ export PYZ_API_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))'
 export MODEL_ID="your-approved-huggingface-model-id"
 export PYZ_MODEL_NAME="pyz"
 export PYZ_MAX_INPUT_TOKENS="8192"
-export PYZ_MAX_NEW_TOKENS="512"
+export PYZ_MAX_NEW_TOKENS="1024"  # Lower this value for slower or memory-constrained hosts
 uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
