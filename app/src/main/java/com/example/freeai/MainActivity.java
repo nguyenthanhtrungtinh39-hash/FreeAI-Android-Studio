@@ -574,6 +574,49 @@ public class MainActivity extends Activity {
         requestInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         LinearLayout form=col();
         form.addView(text("ĐƯỜNG DẪN TỆP · MỖI DÒNG MỘT TỆP",11,MUTED,true));
+        Button chooseExisting=button("Chọn tệp có sẵn trong Workspace",false);
+        chooseExisting.setOnClickListener(v->{
+            try{
+                WorkspaceFileManager manager=new WorkspaceFileManager(this);
+                List<String> available=new ArrayList<>();
+                for(String path:manager.listFiles()){
+                    try{
+                        String safe=WorkspacePatchApplier.validatePath(path);
+                        if(ProjectZipImporter.isTextSource(safe))available.add(safe);
+                    }catch(RuntimeException ignored){}
+                    if(available.size()>=100)break;
+                }
+                if(available.isEmpty()){toast("Workspace chưa có tệp văn bản phù hợp");return;}
+                String[] choices=available.toArray(new String[0]);
+                Set<String> currentPaths=new HashSet<>();
+                for(String line:pathsInput.getText().toString().split("\\r?\\n")){
+                    String raw=line.trim();
+                    if(raw.isEmpty())continue;
+                    try{currentPaths.add(WorkspacePatchApplier.validatePath(raw.startsWith("+")?raw.substring(1):raw));}
+                    catch(RuntimeException ignored){}
+                }
+                boolean[] checked=new boolean[choices.length];
+                for(int i=0;i<choices.length;i++)checked[i]=currentPaths.contains(choices[i]);
+                int maxSelectable=useRemote?3:2;
+                new AlertDialog.Builder(this).setTitle("Chọn tệp văn bản")
+                    .setMultiChoiceItems(choices,checked,(d,which,isChecked)->checked[which]=isChecked)
+                    .setPositiveButton("Thêm tệp đã chọn",(d,which)->{
+                        Set<String> selected=new HashSet<>(currentPaths);
+                        for(int i=0;i<choices.length;i++)if(checked[i])selected.add(choices[i]);
+                        if(selected.size()>maxSelectable){
+                            toast("Chỉ chọn tối đa "+maxSelectable+" tệp trong một lượt");return;
+                        }
+                        StringBuilder value=new StringBuilder(pathsInput.getText().toString().trim());
+                        for(int i=0;i<choices.length;i++){
+                            if(!checked[i]||currentPaths.contains(choices[i]))continue;
+                            if(value.length()>0)value.append("\\n");
+                            value.append(choices[i]);
+                        }
+                        pathsInput.setText(value.toString());
+                    }).setNegativeButton("Hủy",null).show();
+            }catch(Exception error){toast("Không thể đọc danh sách Workspace: "+error.getMessage());}
+        });
+        form.addView(chooseExisting);space(form,6);
         form.addView(pathsInput);space(form,8);
         form.addView(text("YÊU CẦU",11,MUTED,true));
         form.addView(requestInput);
