@@ -59,7 +59,11 @@ def main():
     )
     if tokenizer.chat_template is None:
         raise RuntimeError("Tokenizer has no chat_template")
-    dtype = torch.float16 if torch.cuda.is_available() else torch.float32
+    dtype = (
+        torch.bfloat16
+        if torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+        else torch.float16 if torch.cuda.is_available() else torch.float32
+    )
     model = AutoModelForCausalLM.from_pretrained(
         args.model, torch_dtype=dtype,
         device_map="auto" if torch.cuda.is_available() else None,
@@ -175,6 +179,7 @@ def main():
         "platform": platform.platform(),
         "device": device_name,
         "device_type": "cuda" if torch.cuda.is_available() else "cpu",
+        "inference_dtype": str(dtype),
         "task_count": len(rows),
         "measurements": measurements,
         "quality_scoring": "manual rubric scoring; no automatic capability score",
