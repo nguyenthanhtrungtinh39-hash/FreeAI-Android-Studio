@@ -62,8 +62,12 @@ python training/run_benchmark.py \
   --model Qwen/Qwen2.5-Coder-1.5B-Instruct \
   --adapter runs/pyz-coder-lora-v1 \
   --benchmark training/data/benchmark.jsonl \
-  --output runs/pyz-coder-lora-v1/benchmark-results.jsonl
+  --output runs/pyz-coder-lora-v1/benchmark-results.jsonl \
+  --max-input-tokens 8192 \
+  --max-new-tokens 384
 ```
+
+For reproducibility, pass `--revision` with an immutable model commit when available. The runner rejects prompts that exceed the configured input budget or the model context window, places inputs on the model's input-embedding device (important for automatic device maps), and records context and peak CUDA-memory metadata.
 
 Compare base and adapter using the same prompts, decoding settings, hardware, and evaluator. Score each rubric criterion manually as 1 (met) or 0 (not met), preferably with blind review, by adding a `scores` array to each output JSONL record in the same order as its `rubric` array. Then aggregate or compare paired runs:
 
