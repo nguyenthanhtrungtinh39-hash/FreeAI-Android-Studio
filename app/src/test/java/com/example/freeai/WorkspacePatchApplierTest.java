@@ -87,6 +87,7 @@ public class WorkspacePatchApplierTest {
         assertRejected("config/credentials.json", "secret");
         assertRejected("../outside.txt", "old");
         assertRejected(".pyzagent-backups/manual.bak", "old");
+        assertRejected(".pyzagent/state.json", "old");
     }
 
     @Test
