@@ -69,7 +69,10 @@ public final class ProjectZipImporter {
         // Do not import common local credentials or signing material into the agent workspace.
         String[] sensitive = {".env", "secret", "credential", "password", "keystore", "signing",
             "local.properties", "gradle.properties", "google-services.json", ".npmrc", ".netrc",
-            ".pem", ".p12", ".pfx", ".jks", ".key"};
+            ".pem", ".p12", ".pfx", ".jks", ".key", ".crt", ".cer", ".der", ".p8",
+            ".mobileprovision", ".ssh", "id_rsa", "id_ed25519", "authorized_keys",
+            "known_hosts", "private_key", "service-account", "service_account",
+            "firebase-adminsdk", "client_secret", "api_key", "apikey", "oauth"};
         for (String marker : sensitive) if (lower.contains(marker)) return false;
         if (lower.equals("dockerfile") || lower.endsWith("/dockerfile")
             || lower.equals("makefile") || lower.endsWith("/makefile")) return true;
