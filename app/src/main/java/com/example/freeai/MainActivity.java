@@ -293,9 +293,12 @@ public class MainActivity extends Activity {
                 boolean sensitive=false;
                 for(String marker:blocked)if(lower.contains(marker)){sensitive=true;break;}
                 if(sensitive)continue;
-                String[] allowed={".java",".kt",".kts",".xml",".gradle",".py",".js",".ts",
-                    ".json",".md",".txt",".yaml",".yml",".html",".css",".sh",".toml"};
-                boolean textFile=false;
+                String[] allowed={".java",".kt",".kts",".xml",".gradle",".py",".js",".jsx",
+                    ".ts",".tsx",".json",".md",".txt",".yaml",".yml",".html",".css",".sh",
+                    ".toml",".sql",".c",".cc",".cpp",".h",".hpp",".go",".rs",".swift",
+                    ".dart",".rb",".php",".cs",".scala",".vue",".svelte",".proto",".graphql"};
+                boolean textFile=lower.equals("dockerfile")||lower.endsWith("/dockerfile")
+                    ||lower.equals("makefile")||lower.endsWith("/makefile");
                 for(String extension:allowed)if(lower.endsWith(extension)){textFile=true;break;}
                 if(!textFile)continue;
                 try{
