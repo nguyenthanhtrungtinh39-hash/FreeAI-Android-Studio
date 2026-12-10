@@ -298,11 +298,13 @@ def create_app(
         """Run one allow-listed, bounded tool; arbitrary code is never executed."""
         import json
 
-        body = await request.body()
-        if len(body) > 4096:
-            raise HTTPException(status_code=413, detail="Tool request body exceeds 4096 bytes")
+        body = bytearray()
+        async for chunk in request.stream():
+            if len(body) + len(chunk) > 4096:
+                raise HTTPException(status_code=413, detail="Tool request body exceeds 4096 bytes")
+            body.extend(chunk)
         try:
-            arguments = json.loads(body)
+            arguments = json.loads(bytes(body))
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise HTTPException(status_code=400, detail="Tool request must be valid JSON") from exc
         if not isinstance(arguments, dict):
