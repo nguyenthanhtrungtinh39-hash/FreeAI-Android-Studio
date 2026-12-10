@@ -143,6 +143,49 @@ public class AgentOrchestratorTest {
         assertEquals("review-output", result.getOutputs().get(3).getContent());
     }
 
+    private static class CancellableParallelProvider implements ModelProvider {
+        final java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(2);
+        @Override public String getId() { return "cancellable-parallel"; }
+        @Override public String getDisplayName() { return "Cancellable parallel provider"; }
+        @Override public boolean isReady() { return true; }
+        @Override public boolean supportsParallelRequests() { return true; }
+        @Override public String generate(String systemPrompt, List<ChatTurn> turns,
+                                         CancellationToken cancellation) throws Exception {
+            started.countDown();
+            while (!cancellation.isCancellationRequested()) {
+                Thread.sleep(10);
+            }
+            throw new InterruptedException("cancelled");
+        }
+    }
+
+    @Test public void cancellationStopsParallelAgentBranches() throws Exception {
+        CancellableParallelProvider provider = new CancellableParallelProvider();
+        java.util.concurrent.atomic.AtomicBoolean cancelled =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure =
+            new java.util.concurrent.atomic.AtomicReference<>();
+        AgentTaskGraph graph = new AgentTaskGraph(Arrays.asList(
+            new AgentTaskGraph.Task("one", AgentRole.PLANNER, Collections.<String>emptyList()),
+            new AgentTaskGraph.Task("two", AgentRole.UI_DESIGNER, Collections.<String>emptyList())
+        ));
+        Thread runner = new Thread(() -> {
+            try {
+                new AgentOrchestrator(provider).run(
+                    "Cancellation test", graph, () -> cancelled.get(), null
+                );
+            } catch (Throwable error) {
+                failure.set(error);
+            }
+        });
+        runner.start();
+        assertTrue(provider.started.await(2, java.util.concurrent.TimeUnit.SECONDS));
+        cancelled.set(true);
+        runner.join(3000);
+        assertTrue("Agent run should stop after cancellation", !runner.isAlive());
+        assertTrue(failure.get() instanceof InterruptedException);
+    }
+
     private static class SequentialOnlyProvider implements ModelProvider {
         final java.util.concurrent.atomic.AtomicInteger active =
             new java.util.concurrent.atomic.AtomicInteger();
