@@ -4,7 +4,8 @@ This directory contains a minimal authenticated Transformers/PyTorch inference g
 
 ## Runtime
 
-- `POST /v1/chat/completions` for non-streaming chat completion.
+- `POST /v1/chat/completions` for non-streaming chat completion without automatic tool selection.
+- Authenticated `POST /v1/agent/completions` for a bounded server-side model/tool loop (maximum three tool calls per request). The model must emit a strict JSON action; only registered tools execute.
 - Authenticated `GET /v1/models` returns the configured model alias.
 - `GET /health` exposes only a minimal readiness state.
 - Transformers + PyTorch loads the model configured by `MODEL_ID`.
@@ -51,7 +52,7 @@ GitHub Actions runs syntax checks and gateway tests, including mocked CPU/CUDA l
 
 - Rate limiting is process-local and global to the one configured bearer token; multiple workers do not share counters. It is not a substitute for a shared gateway-level limiter.
 - Prototype bearer-token auth only; no per-user identity, rotation flow, or revocation list.
-- One authenticated `/v1/tools` catalog and `/v1/tools/{tool_name}` execution API is available for explicitly allow-listed tools: a bounded arithmetic calculator and a length/mass/time/temperature unit converter. The chat-completions endpoint does not yet let the model select or invoke tools automatically.
+- One authenticated `/v1/tools` catalog and `/v1/tools/{tool_name}` execution API is available for explicitly allow-listed tools: a bounded arithmetic calculator and a length/mass/time/temperature unit converter. The standard chat-completions endpoint remains tool-free. The separate agent endpoint can interpret a strict JSON tool action and execute only registered tools, then return the model's follow-up answer.
 - No streaming, embeddings, RAG, or distributed workers.
 - No model registry or automatic license verification.
 - Health endpoint is a simple readiness indicator, not full observability.
