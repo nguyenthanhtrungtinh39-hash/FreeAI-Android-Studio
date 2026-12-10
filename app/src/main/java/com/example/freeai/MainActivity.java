@@ -338,6 +338,7 @@ public class MainActivity extends Activity {
     }
 
     void runAgentPipeline(){
+        if(agentRunActive){toast("Agent Pipeline đang chạy");return;}
         String defaultEndpoint=prefs.getString("remote_endpoint","");
         String defaultModel=prefs.getString("remote_model","pyz");
         final ModelProvider provider;
@@ -365,6 +366,9 @@ public class MainActivity extends Activity {
         }
         String brief=buildAgentBrief();
         if(brief.trim().isEmpty()){toast("Hãy gửi yêu cầu đầu tiên trong Chat");return;}
+        agentRunCancelled.set(false);
+        agentRunActive=true;
+        showApp();
         toast(roleOverrides.isEmpty()
             ?"Agent Pipeline: Planner trước, UI và Android có thể chạy song song trên server…"
             :"Agent Pipeline đang định tuyến các vai trò; provider hỗ trợ sẽ chạy task độc lập song song…");
@@ -381,7 +385,9 @@ public class MainActivity extends Activity {
                     new AgentTaskGraph.Task("bug-fix",AgentRole.BUG_FIXER,Collections.singletonList("review")),
                     new AgentTaskGraph.Task("build-review",AgentRole.BUILD_AGENT,Collections.singletonList("bug-fix"))
                 ));
-                AgentOrchestrator.RunResult result=orchestrator.run(brief,graph,null,null);
+                AgentOrchestrator.RunResult result=orchestrator.run(
+                    brief,graph,()->agentRunCancelled.get(),null
+                );
                 StringBuilder report=new StringBuilder();
                 report.append("\n\n=== PYZAGENT PIPELINE · ").append(result.getRunId()).append(" ===");
                 for(AgentOrchestrator.AgentOutput output:result.getOutputs()){
@@ -392,9 +398,17 @@ public class MainActivity extends Activity {
                 String updated=history+report.toString();
                 if(updated.length()>18000)updated=updated.substring(updated.length()-18000);
                 prefs.edit().putString("chat_history",updated).apply();
+                agentRunActive=false;
+                agentRunCancelled.set(false);
                 runOnUiThread(()->{activeTab="Chat";toast("Agent Pipeline đã hoàn tất");showApp();});
             }catch(Throwable e){
-                runOnUiThread(()->toast("Agent Pipeline lỗi: "+e.getMessage()));
+                boolean cancelled=agentRunCancelled.get()||e instanceof InterruptedException;
+                agentRunActive=false;
+                agentRunCancelled.set(false);
+                runOnUiThread(()->{
+                    toast(cancelled?"Agent Pipeline đã dừng":"Agent Pipeline lỗi: "+e.getMessage());
+                    showApp();
+                });
             }
         });
     }
