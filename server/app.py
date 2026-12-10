@@ -347,7 +347,7 @@ def create_app(
                 system_index += 1
             if system_index:
                 existing_system = messages[system_index - 1]["content"]
-                messages[system_index - 1]["content"] = existing_system + "\\n\\n" + protocol
+                messages[system_index - 1]["content"] = existing_system + "\n\n" + protocol
             else:
                 messages.insert(0, {"role": "system", "content": protocol})
             answer = ""
