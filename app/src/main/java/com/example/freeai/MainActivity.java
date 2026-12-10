@@ -548,7 +548,7 @@ public class MainActivity extends Activity {
             String instruction=requestInput.getText().toString().trim();
             if(instruction.isEmpty()){toast("Hãy mô tả thay đổi");return;}
             int maxFiles=useRemote?3:2;
-            int sourceLimit=useRemote?4000:1200;
+            int sourceLimit=useRemote?3000:1200;
             LinkedHashMap<String,String> originals=new LinkedHashMap<>();
             try{
                 WorkspaceFileManager manager=new WorkspaceFileManager(this);
