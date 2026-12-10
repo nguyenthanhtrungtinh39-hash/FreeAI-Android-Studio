@@ -313,6 +313,8 @@ def create_app(
             result = execute_tool(tool_name, arguments)
         except ToolInputError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail="Tool execution failed") from exc
         return {"tool": tool_name, "result": result}
 
     @app.post("/v1/agent/completions", dependencies=[Depends(require_bearer)])
