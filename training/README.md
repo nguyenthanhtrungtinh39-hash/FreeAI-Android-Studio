@@ -50,7 +50,11 @@ python training/train_lora.py \
   --validation training/data/validation.jsonl \
   --output runs/pyz-coder-lora-v1 \
   --epochs 2 \
-  --max-length 2048
+  --max-length 2048 \
+  --seed 42
+```
+
+For reproducible base-model loading, add `--revision` with an immutable Hugging Face commit SHA. The runner records the base revision, seed, package versions, device, dataset hashes, and LoRA configuration in `training-metadata.json`.
 ```
 
 The model name above is an example, not a claim that it is the best model or has been downloaded. Training cost and feasible batch size depend on available GPU memory. Start with a short smoke run before scaling.
