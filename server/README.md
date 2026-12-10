@@ -45,7 +45,7 @@ curl -X POST https://YOUR_HOST/v1/agent/completions \
   -d '{"model":"pyz","messages":[{"role":"user","content":"Convert 72 F to C and explain briefly."}],"max_tool_calls":2}'
 ```
 
-The agent endpoint asks the configured model for a strict JSON action. Only names in the server registry are executable; invalid tool names or arguments become tool errors, and the per-request call count is capped at three. A model may fail to follow the action format, so this experimental endpoint must be evaluated with the selected model before being exposed as a dependable assistant feature. It does not provide shell access, arbitrary code execution, filesystem access, or network tools.
+The agent endpoint asks the configured model for a strict JSON action. Only names in the server registry are executable; invalid tool names or arguments become tool errors, and the per-request call count is capped at three. A model may fail to follow the action format, so this experimental endpoint must be evaluated with the selected model before being exposed as a dependable assistant feature. The response includes a minimal `pyz_tool_trace` list (tool names and success flags) so clients can distinguish tool execution from a model claim. It does not provide shell access, arbitrary code execution, filesystem access, or network tools.
 
 ## Local setup
 
