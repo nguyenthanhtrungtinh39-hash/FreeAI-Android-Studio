@@ -50,9 +50,11 @@ def main():
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
 
+    tokenizer_options = {"use_fast": True}
+    if not args.adapter and args.revision:
+        tokenizer_options["revision"] = args.revision
     tokenizer = AutoTokenizer.from_pretrained(
-        args.adapter or args.model, use_fast=True,
-        **({"revision": args.revision} if args.revision else {}),
+        args.adapter or args.model, **tokenizer_options
     )
     if tokenizer.chat_template is None:
         raise RuntimeError("Tokenizer has no chat_template")
@@ -74,6 +76,11 @@ def main():
             context_limit = None
     except (TypeError, ValueError):
         context_limit = None
+    if context_limit is not None and args.max_new_tokens >= context_limit:
+        parser.error(
+            f"max-new-tokens ({args.max_new_tokens}) must be smaller than "
+            f"the model context window ({context_limit})"
+        )
 
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
