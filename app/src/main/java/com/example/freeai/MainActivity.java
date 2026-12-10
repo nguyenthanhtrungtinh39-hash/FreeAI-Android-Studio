@@ -425,9 +425,14 @@ public class MainActivity extends Activity {
                 dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
                     try{
                         WorkspaceFileManager manager=new WorkspaceFileManager(this);
-                        manager.writeText(".pyzagent-backups/"+path.replace("/","__")+".bak",source);
-                        manager.writeText(path,editor.getText().toString());
-                        dialog.dismiss();toast("Đã lưu tệp và tạo bản sao lưu");showApp();
+                        WorkspacePatchApplier.apply(
+                            manager,
+                            Collections.singletonList(new WorkspacePatchApplier.Change(
+                                path,source,editor.getText().toString()
+                            )),
+                            true
+                        );
+                        dialog.dismiss();toast("Đã lưu tệp sau khi kiểm tra phiên bản gốc và tạo bản sao lưu");showApp();
                     }catch(Exception e){toast("Lưu tệp lỗi: "+e.getMessage());}
                 });
                 dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(w->{
@@ -475,9 +480,14 @@ public class MainActivity extends Activity {
         dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
             try{
                 WorkspaceFileManager manager=new WorkspaceFileManager(this);
-                manager.writeText(".pyzagent-backups/"+path.replace("/","__")+".bak",original);
-                manager.writeText(path,preview.getText().toString());
-                dialog.dismiss();toast("Đã lưu bản sửa và giữ bản sao lưu");showApp();
+                WorkspacePatchApplier.apply(
+                    manager,
+                    Collections.singletonList(new WorkspacePatchApplier.Change(
+                        path,original,preview.getText().toString()
+                    )),
+                    true
+                );
+                dialog.dismiss();toast("Đã áp dụng bản sửa sau khi xác minh tệp gốc và sao lưu");showApp();
             }catch(Exception e){toast("Không lưu được: "+e.getMessage());}
         }));
         dialog.show();
