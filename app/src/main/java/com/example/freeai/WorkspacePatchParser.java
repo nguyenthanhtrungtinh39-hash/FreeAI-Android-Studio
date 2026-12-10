@@ -188,7 +188,7 @@ public final class WorkspacePatchParser {
                         if (index + 4 > source.length()) return fail("Incomplete Unicode escape");
                         int code = 0;
                         for (int i = 0; i < 4; i++) {
-                            int digit = Character.digit(source.charAt(index++), 16);
+                            int digit = hexDigit(source.charAt(index++));
                             if (digit < 0) return fail("Invalid Unicode escape");
                             code = (code << 4) | digit;
                         }
@@ -261,6 +261,13 @@ public final class WorkspacePatchParser {
         }
 
         private static boolean isDigit(char c) { return c >= '0' && c <= '9'; }
+
+        private static int hexDigit(char c) {
+            if (c >= '0' && c <= '9') return c - '0';
+            if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+            if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+            return -1;
+        }
 
         private <T> T fail(String message) {
             throw new IllegalArgumentException(message + " at JSON offset " + index);
