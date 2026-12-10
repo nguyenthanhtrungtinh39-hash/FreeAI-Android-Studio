@@ -91,13 +91,13 @@ public class WorkspacePatchParserTest {
     @Test
     public void rejectsDuplicateJsonKeysAndOversizedArrays() throws Exception {
         assertRejected(
-            "{\\"changes\\":["
-                + "{\\"path\\":\\"src/A.java\\",\\"path\\":\\"src/B.java\\",\\"replacement\\":\\"A2\\"},"
-                + "{\\"path\\":\\"src/B.java\\",\\"replacement\\":\\"B2\\"}"
+            "{\"changes\":["
+                + "{\"path\":\"src/A.java\",\"path\":\"src/B.java\",\"replacement\":\"A2\"},"
+                + "{\"path\":\"src/B.java\",\"replacement\":\"B2\"}"
                 + "]}",
             IllegalArgumentException.class
         );
-        StringBuilder tooMany = new StringBuilder("{\\"changes\\":[");
+        StringBuilder tooMany = new StringBuilder("{\"changes\":[");
         for (int i = 0; i < 21; i++) {
             if (i > 0) tooMany.append(',');
             tooMany.append("null");
