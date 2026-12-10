@@ -51,7 +51,8 @@ GitHub Actions runs syntax checks and gateway tests, including mocked CPU/CUDA l
 
 - Rate limiting is process-local and global to the one configured bearer token; multiple workers do not share counters. It is not a substitute for a shared gateway-level limiter.
 - Prototype bearer-token auth only; no per-user identity, rotation flow, or revocation list.
-- No distributed queue, streaming, tool calls, embeddings, RAG, or distributed workers.
+- One authenticated `/v1/tools` catalog and `/v1/tools/{tool_name}` execution API is available for explicitly allow-listed tools (currently a bounded arithmetic calculator). The chat-completions endpoint does not yet let the model select or invoke tools automatically.
+- No streaming, embeddings, RAG, or distributed workers.
 - No model registry or automatic license verification.
 - Health endpoint is a simple readiness indicator, not full observability.
 - CPU inference may be slow. A temporary free GPU notebook is not an always-on host.
