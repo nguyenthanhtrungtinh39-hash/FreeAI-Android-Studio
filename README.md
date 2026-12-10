@@ -18,6 +18,7 @@ Chi tiết và các cổng phát hành nằm trong:
 - [Quy trình benchmark](docs/BENCHMARK_PROTOCOL.md)
 - [Mẫu Model Card](docs/MODEL_CARD_TEMPLATE.md)
 - [PYZ Training Lab](training/README.md)
+  - Có bộ smoke benchmark 8 tình huống để đo lựa chọn/call công cụ của model khi chạy server thật; chưa có kết quả đánh giá model thật được ghi nhận.
 - [PYZ Dataset Card](training/DATASET_CARD.md)
 - [Kiến trúc PYZ v2](docs/PYZ_ARCHITECTURE_V2.md)
 - [Chiến lược tài nguyên miễn phí](docs/FREE_COMPUTE_STRATEGY.md)
