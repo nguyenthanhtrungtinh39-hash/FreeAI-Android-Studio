@@ -82,6 +82,20 @@ class AgentBenchmarkTests(unittest.TestCase):
         self.assertTrue(score_case(case, good)["passed"])
         self.assertFalse(score_case(case, bad)["passed"])
 
+    def test_malformed_trace_is_not_silently_ignored(self):
+        case = {
+            "id": "chat",
+            "expected_tool": None,
+            "expected_answer_contains": [],
+        }
+        response = {
+            "choices": [{"message": {"content": "Hello!"}}],
+            "pyz_tool_trace": [None],
+        }
+        result = score_case(case, response)
+        self.assertFalse(result["trace_valid"])
+        self.assertFalse(result["passed"])
+
     def test_unexpected_tool_attempt_fails_even_if_expected_tool_succeeded(self):
         case = {
             "id": "calc",
