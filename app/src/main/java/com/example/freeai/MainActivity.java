@@ -504,7 +504,8 @@ public class MainActivity extends Activity {
         remote.addView(text("PYZ SELF-HOSTED SERVER",15,FG,true));space(remote,6);
         remote.addView(text("Chuyển suy luận sang máy chủ do bạn kiểm soát. Máy chủ cần API tương thích OpenAI Chat Completions qua HTTPS. Không cần API key nhà cung cấp AI; máy chủ vẫn cần GPU/CPU và chi phí vận hành.",11,MUTED,false));space(remote,9);
         EditText endpointInput=edit("https://server-cua-ban/v1/chat/completions",2);
-        endpointInput.setText(prefs.getString("remote_endpoint",""));remote.addView(endpointInput);space(remote,7);
+        endpointInput.setText(prefs.getString("remote_endpoint",""));remote.addView(endpointInput);space(remote,5);
+        remote.addView(text("Thử công cụ PYZ (calculator/unit converter): dùng URL kết thúc bằng /v1/agent/completions. Đây là chế độ thử nghiệm; khả năng gọi công cụ phụ thuộc model.",10,MUTED,false));space(remote,7);
         EditText modelInput=edit("Tên model trên server",1);
         modelInput.setText(prefs.getString("remote_model","pyz"));remote.addView(modelInput);space(remote,8);
         EditText tokenInput=edit("Bearer token của máy chủ (không phải API key AI)",1);
