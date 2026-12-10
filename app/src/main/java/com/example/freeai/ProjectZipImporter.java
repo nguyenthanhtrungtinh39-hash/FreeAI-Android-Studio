@@ -72,7 +72,7 @@ public final class ProjectZipImporter {
             ".pem", ".p12", ".pfx", ".jks", ".key", ".crt", ".cer", ".der", ".p8",
             ".mobileprovision", ".ssh", "id_rsa", "id_ed25519", "authorized_keys",
             "known_hosts", "private_key", "service-account", "service_account",
-            "firebase-adminsdk", "client_secret", "api_key", "apikey", "oauth"};
+            "firebase-adminsdk", "client_secret", "api_key", "apikey"};
         for (String marker : sensitive) if (lower.contains(marker)) return false;
         if (lower.equals("dockerfile") || lower.endsWith("/dockerfile")
             || lower.equals("makefile") || lower.endsWith("/makefile")) return true;
