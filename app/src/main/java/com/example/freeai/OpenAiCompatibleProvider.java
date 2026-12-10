@@ -58,7 +58,7 @@ public final class OpenAiCompatibleProvider implements ModelProvider {
                 }
             }
             JSONObject body = new JSONObject().put("model", model).put("messages", messages)
-                .put("temperature", 0.2).put("stream", false);
+                .put("temperature", 0.2).put("max_tokens", 1024).put("stream", false);
             byte[] payload = body.toString().getBytes(StandardCharsets.UTF_8);
             connection.setFixedLengthStreamingMode(payload.length);
             try (OutputStream out = connection.getOutputStream()) { out.write(payload); }
