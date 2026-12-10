@@ -259,7 +259,8 @@ public class MainActivity extends Activity {
         final ModelProvider provider;
         final Map<AgentRole,ModelProvider> roleOverrides=new EnumMap<>(AgentRole.class);
         try{
-            String defaultToken=defaultEndpoint.isEmpty()?"":SecureTokenStore.read(this);\n            provider=ModelProviderFactory.create(defaultEndpoint,defaultModel,defaultToken);
+            String defaultToken=defaultEndpoint.isEmpty()?"":SecureTokenStore.read(this);
+            provider=ModelProviderFactory.create(defaultEndpoint,defaultModel,defaultToken);
             for(AgentRole role:AgentRole.values()){
                 String roleEndpoint=prefs.getString("agent_endpoint_"+role.name(),"").trim();
                 if(roleEndpoint.isEmpty())continue;
