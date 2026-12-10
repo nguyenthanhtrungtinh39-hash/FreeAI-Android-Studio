@@ -378,6 +378,9 @@ def create_app(
                         else raw.strip()
                     )
                     break
+                if set(action) != {"type", "name", "arguments"}:
+                    answer = "Lệnh gọi công cụ không đúng schema; không có công cụ nào được thực thi."
+                    break
                 if calls >= request.max_tool_calls:
                     answer = "Đã đạt giới hạn số lần gọi công cụ cho lượt chạy này. "
                     answer += "Hãy gửi yêu cầu tiếp theo nếu cần tiếp tục."
