@@ -16,8 +16,8 @@ import java.util.UUID;
  */
 public final class WorkspacePatchApplier {
     private static final int MAX_FILES = 20;
-    private static final int MAX_FILE_BYTES = 1024 * 1024;
-    private static final int MAX_TOTAL_BYTES = 5 * 1024 * 1024;
+    private static final int MAX_FILE_BYTES = 2 * 1024 * 1024;
+    private static final int MAX_TOTAL_BYTES = 10 * 1024 * 1024;
 
     private WorkspacePatchApplier() { }
 
@@ -85,18 +85,18 @@ public final class WorkspacePatchApplier {
 
             int replacementBytes = utf8Length(change.replacementContent);
             if (replacementBytes > MAX_FILE_BYTES) {
-                throw new IllegalArgumentException("Replacement exceeds 1 MiB: " + path);
+                throw new IllegalArgumentException("Replacement exceeds 2 MiB: " + path);
             }
             totalBytes += replacementBytes;
             if (change.expectedContent != null) {
                 int expectedBytes = utf8Length(change.expectedContent);
                 if (expectedBytes > MAX_FILE_BYTES) {
-                    throw new IllegalArgumentException("Original exceeds 1 MiB patch limit: " + path);
+                    throw new IllegalArgumentException("Original exceeds 2 MiB patch limit: " + path);
                 }
                 totalBytes += expectedBytes;
             }
             if (totalBytes > MAX_TOTAL_BYTES) {
-                throw new IllegalArgumentException("Patch exceeds 5 MiB total text limit");
+                throw new IllegalArgumentException("Patch exceeds 10 MiB total text limit");
             }
 
             boolean exists = workspace.exists(path);
