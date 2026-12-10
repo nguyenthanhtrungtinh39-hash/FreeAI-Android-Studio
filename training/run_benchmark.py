@@ -29,12 +29,16 @@ def main():
     parser.add_argument("--benchmark", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--max-new-tokens", type=int, default=384)
+    parser.add_argument("--max-input-tokens", type=int, default=8192)
+    parser.add_argument("--revision", help="Optional immutable model revision/commit")
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
     if not 1 <= args.max_new_tokens <= 4096:
         parser.error("max-new-tokens must be between 1 and 4096")
+    if not 128 <= args.max_input_tokens <= 32768:
+        parser.error("max-input-tokens must be between 128 and 32768")
     if not 0.0 <= args.temperature <= 2.0:
         parser.error("temperature must be between 0 and 2")
 
@@ -46,17 +50,33 @@ def main():
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(args.seed)
 
-    tokenizer = AutoTokenizer.from_pretrained(args.adapter or args.model, use_fast=True)
+    tokenizer = AutoTokenizer.from_pretrained(
+        args.adapter or args.model, use_fast=True,
+        **({"revision": args.revision} if args.revision else {}),
+    )
     if tokenizer.chat_template is None:
         raise RuntimeError("Tokenizer has no chat_template")
     dtype = torch.float16 if torch.cuda.is_available() else torch.float32
     model = AutoModelForCausalLM.from_pretrained(
         args.model, torch_dtype=dtype,
         device_map="auto" if torch.cuda.is_available() else None,
+        **({"revision": args.revision} if args.revision else {}),
     )
     if args.adapter:
         model = PeftModel.from_pretrained(model, args.adapter)
     model.eval()
+    context_limit = getattr(model.config, "max_position_embeddings", None)
+    if context_limit is None:
+        context_limit = getattr(model.config, "n_positions", None)
+    try:
+        context_limit = int(context_limit)
+        if context_limit <= 0 or context_limit >= 1_000_000:
+            context_limit = None
+    except (TypeError, ValueError):
+        context_limit = None
+
+    if torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     measurements = []
@@ -66,13 +86,36 @@ def main():
             prompt = tokenizer.apply_chat_template(
                 messages, tokenize=False, add_generation_prompt=True
             )
-            inputs = tokenizer(prompt, return_tensors="pt")
-            device = next(model.parameters()).device
+            inputs = tokenizer(
+                prompt, return_tensors="pt", add_special_tokens=False
+            )
+            prompt_token_count = int(inputs["input_ids"].shape[1])
+            allowed_input = min(
+                args.max_input_tokens,
+                context_limit - args.max_new_tokens if context_limit else args.max_input_tokens,
+            )
+            if prompt_token_count > allowed_input:
+                raise ValueError(
+                    f"Task {row['id']} has {prompt_token_count} prompt tokens; "
+                    f"allowed input limit is {allowed_input}. Shorten the task or use a larger context model."
+                )
+            embedding_layer = model.get_input_embeddings()
+            device = embedding_layer.weight.device if embedding_layer is not None else next(model.parameters()).device
+            if getattr(device, "type", None) == "meta":
+                raise RuntimeError("Model input embeddings are not materialized")
             inputs = {key: value.to(device) for key, value in inputs.items()}
             generation = {
                 "max_new_tokens": args.max_new_tokens,
                 "do_sample": args.temperature > 0,
+                "use_cache": True,
             }
+            if tokenizer.eos_token_id is not None:
+                generation["eos_token_id"] = tokenizer.eos_token_id
+                generation["pad_token_id"] = (
+                    tokenizer.pad_token_id
+                    if tokenizer.pad_token_id is not None
+                    else tokenizer.eos_token_id
+                )
             if args.temperature > 0:
                 generation["temperature"] = args.temperature
                 generation["top_p"] = 0.9
@@ -88,7 +131,6 @@ def main():
 
             answer_tokens = output[0][inputs["input_ids"].shape[1]:]
             answer = tokenizer.decode(answer_tokens, skip_special_tokens=True).strip()
-            prompt_token_count = int(inputs["input_ids"].shape[1])
             completion_token_count = int(answer_tokens.shape[0])
             speed = completion_token_count / elapsed
             result = {
@@ -120,6 +162,7 @@ def main():
     metadata = {
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "base_model": args.model,
+        "model_revision": args.revision,
         "adapter": args.adapter,
         "benchmark_path": str(args.benchmark),
         "benchmark_sha256": sha256_file(args.benchmark),
@@ -127,6 +170,11 @@ def main():
         "seed": args.seed,
         "temperature": args.temperature,
         "max_new_tokens": args.max_new_tokens,
+        "max_input_tokens": args.max_input_tokens,
+        "model_context_limit": context_limit,
+        "peak_cuda_memory_bytes": (
+            int(torch.cuda.max_memory_allocated()) if torch.cuda.is_available() else None
+        ),
         "torch_version": str(torch.__version__),
         "transformers_version": __import__("transformers").__version__,
         "python_version": platform.python_version(),
