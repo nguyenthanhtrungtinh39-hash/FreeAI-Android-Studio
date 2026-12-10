@@ -25,6 +25,8 @@ class FakeTokenizer:
 
 
 class FakeModel:
+    last_load_options = {}
+
     def __init__(self):
         self.config = types.SimpleNamespace(max_position_embeddings=4096)
         self.eval_called = False
@@ -35,6 +37,7 @@ class FakeModel:
         assert model_id == "test/model"
         assert kwargs["trust_remote_code"] is False
         assert kwargs["low_cpu_mem_usage"] is True
+        cls.last_load_options = dict(kwargs)
         return cls()
 
     def to(self, device):
@@ -76,6 +79,8 @@ def test_runtime_loads_cpu_in_fp32_and_sets_pad_token(monkeypatch):
     assert runtime._model.eval_called is True
     assert runtime._tokenizer.pad_token == runtime._tokenizer.eos_token
     assert runtime._context_limit == 4096
+    assert FakeModel.last_load_options["torch_dtype"] == torch.float32
+    assert "device_map" not in FakeModel.last_load_options
 
 
 def test_runtime_loads_cuda_in_bf16_when_supported(monkeypatch):
@@ -87,6 +92,8 @@ def test_runtime_loads_cuda_in_bf16_when_supported(monkeypatch):
     assert runtime.loaded is True
     assert runtime._device == "cuda"
     assert runtime._model.eval_called is True
+    assert FakeModel.last_load_options["torch_dtype"] == "bfloat16"
+    assert FakeModel.last_load_options["device_map"] == "auto"
 
 
 def test_runtime_loads_cuda_in_fp16_without_bf16(monkeypatch):
@@ -97,6 +104,8 @@ def test_runtime_loads_cuda_in_fp16_without_bf16(monkeypatch):
 
     assert runtime.loaded is True
     assert runtime._device == "cuda"
+    assert FakeModel.last_load_options["torch_dtype"] == "float16"
+    assert FakeModel.last_load_options["device_map"] == "auto"
 
 
 def test_runtime_keeps_unknown_context_as_unbounded_by_model_metadata(monkeypatch):
