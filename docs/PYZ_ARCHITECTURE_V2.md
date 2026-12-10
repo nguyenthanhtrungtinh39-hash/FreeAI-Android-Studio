@@ -62,7 +62,7 @@ The Android app supports a configured HTTPS Chat Completions endpoint and bearer
 
 ## Agent execution contract
 
-Each run has a run ID, validated task graph, cancellation token, and structured outputs. Tasks may declare dependencies; each task receives only outputs from those dependencies, rather than every unrelated prior answer. The orchestrator supports an explicit role-to-provider map and still executes tasks sequentially. Default UI flows use the single selected provider because role-specific endpoint configuration is not yet exposed. Independent graph branches are not yet run in parallel. A role may propose work but cannot silently write files or publish. Reviewer checks the plan and patch; the user approves side effects. Failures are preserved as failures, not rewritten as success.
+Each run has a run ID, validated task graph, cancellation token, and structured outputs. Tasks may declare dependencies; each task receives only outputs from those dependencies, rather than every unrelated prior answer. The orchestrator supports an explicit role-to-provider map and still executes tasks sequentially. The Models UI can configure per-role HTTPS endpoints, model aliases and separately encrypted bearer tokens; roles still execute sequentially. Independent graph branches are not yet run in parallel. A role may propose work but cannot silently write files or publish. Reviewer checks the plan and patch; the user approves side effects. Failures are preserved as failures, not rewritten as success.
 
 ## Coding agent lifecycle
 
