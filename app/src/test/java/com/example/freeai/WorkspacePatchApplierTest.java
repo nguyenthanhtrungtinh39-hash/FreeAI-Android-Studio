@@ -47,7 +47,7 @@ public class WorkspacePatchApplierTest {
         assertEquals("old main", workspace.readText(
             result.getBackupDirectory() + "/src/Main.java.bak"
         ));
-        assertEquals(2, result.getChangedPaths().size());
+        assertEquals(3, result.getChangedPaths().size());
     }
 
     @Test
@@ -57,11 +57,14 @@ public class WorkspacePatchApplierTest {
         java.util.LinkedHashMap<String, String> originals = new java.util.LinkedHashMap<>();
         originals.put("src/A.java", "class A {}");
         originals.put("src/B.java", "class B {}");
+        originals.put("src/NewHelper.java", null);
         org.json.JSONArray jsonChanges = new org.json.JSONArray();
         jsonChanges.put(new org.json.JSONObject()
             .put("path", "src/A.java").put("replacement", "class A { int a; }"));
         jsonChanges.put(new org.json.JSONObject()
             .put("path", "src/B.java").put("replacement", "class B { int b; }"));
+        jsonChanges.put(new org.json.JSONObject()
+            .put("path", "src/NewHelper.java").put("replacement", "class NewHelper {}"));
         String json = new org.json.JSONObject().put("changes", jsonChanges).toString();
         java.util.List<WorkspacePatchApplier.Change> changes =
             WorkspacePatchParser.parse(json, originals);
@@ -76,6 +79,7 @@ public class WorkspacePatchApplierTest {
         assertEquals("class B {}", workspace.readText(
             result.getBackupDirectory() + "/src/B.java.bak"
         ));
+        assertEquals("class NewHelper {}", workspace.readText("src/NewHelper.java"));
     }
 
     @Test
