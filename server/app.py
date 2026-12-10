@@ -24,6 +24,8 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from tools import TOOL_CATALOG, ToolInputError, execute_tool
+
 
 class ChatMessage(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -280,6 +282,20 @@ def create_app(
             "object": "list",
             "data": [{"id": model_alias, "object": "model", "owned_by": "pyz"}],
         }
+
+    @app.get("/v1/tools", dependencies=[Depends(require_bearer)])
+    def list_tools():
+        """Return the explicitly enabled server-side tool catalog."""
+        return {"object": "list", "data": TOOL_CATALOG}
+
+    @app.post("/v1/tools/{tool_name}", dependencies=[Depends(require_bearer)])
+    def run_tool(tool_name: str, arguments: dict):
+        """Run one allow-listed, bounded tool; arbitrary code is never executed."""
+        try:
+            result = execute_tool(tool_name, arguments)
+        except ToolInputError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        return {"tool": tool_name, "result": result}
 
     @app.post("/v1/chat/completions", dependencies=[Depends(require_bearer)])
     def chat_completions(request: ChatCompletionRequest):
