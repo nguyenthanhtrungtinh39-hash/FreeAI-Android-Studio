@@ -65,7 +65,14 @@ python training/run_benchmark.py \
   --output runs/pyz-coder-lora-v1/benchmark-results.jsonl
 ```
 
-Compare base and adapter using the same prompts, decoding settings, hardware, and evaluator. Score each rubric criterion consistently, preferably with blind review. Record model and adapter revisions, dataset hashes, hardware, package versions, and evaluation settings. Do not publish a score until the full evaluation procedure and results are reproducible.
+Compare base and adapter using the same prompts, decoding settings, hardware, and evaluator. Score each rubric criterion manually as 1 (met) or 0 (not met), preferably with blind review, by adding a `scores` array to each output JSONL record in the same order as its `rubric` array. Then aggregate or compare paired runs:
+
+```bash
+python training/score_benchmark.py --results runs/pyz-coder-lora-v1/benchmark-results-scored.jsonl --output runs/pyz-coder-lora-v1/score-report.json
+python training/score_benchmark.py --baseline runs/base/benchmark-results-scored.jsonl --results runs/pyz-coder-lora-v1/benchmark-results-scored.jsonl --output runs/pyz-coder-lora-v1/paired-comparison.json
+```
+
+The comparison requires exactly the same task IDs and rubric wording. Its delta is a human rubric score difference, not a general intelligence or Claude/GPT parity score. Record model and adapter revisions, dataset hashes, hardware, package versions, evaluator protocol, and settings. Do not publish a score until the full evaluation procedure and results are reproducible.
 
 ## Promotion gates
 
