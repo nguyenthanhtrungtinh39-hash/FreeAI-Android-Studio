@@ -37,5 +37,6 @@ jobs:
           python training/validate_dataset.py --train training/data/train.jsonl --validation training/data/validation.jsonl
           python training/validate_benchmark.py --benchmark training/data/benchmark.jsonl
       - name: Run gateway and training-harness tests
-        run: |
-          python -m pytest -q server/tests training/tests
+        env:
+          PYTHONPATH: server:training
+        run: python -m pytest -q server/tests training/tests
