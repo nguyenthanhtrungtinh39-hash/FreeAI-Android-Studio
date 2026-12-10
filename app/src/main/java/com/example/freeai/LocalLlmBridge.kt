@@ -44,7 +44,17 @@ object LocalLlmBridge {
 
     @JvmStatic
     @Synchronized
-    fun generateWithSystemPrompt(systemPrompt: String, prompt: String): String {
+    fun generateWithSystemPrompt(systemPrompt: String, prompt: String): String =
+        generateWithSystemPrompt(systemPrompt, prompt, 96)
+
+    @JvmStatic
+    @Synchronized
+    fun generateWithSystemPrompt(
+        systemPrompt: String,
+        prompt: String,
+        maxTokens: Int
+    ): String {
+        require(maxTokens in 16..512) { "maxTokens must be between 16 and 512" }
         val model = loadedModel ?: throw IllegalStateException("Chưa nạp model GGUF")
         if (!model.isLoaded) throw IllegalStateException("Model đã được giải phóng")
         return runBlocking {
@@ -52,7 +62,7 @@ object LocalLlmBridge {
                 model = model,
                 prompt = prompt,
                 systemPrompt = systemPrompt,
-                maxTokens = 96
+                maxTokens = maxTokens
             )
             result.text.trim()
         }
