@@ -211,7 +211,10 @@ public final class AgentOrchestrator {
             while (cause instanceof CompletionException && cause.getCause() != null) {
                 cause = cause.getCause();
             }
-            if (cause instanceof InterruptedException) throw (InterruptedException) cause;
+            if (cause instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+                throw (InterruptedException) cause;
+            }
             if (cause instanceof Exception) throw (Exception) cause;
             throw new IllegalStateException("Agent task failed", cause);
         } catch (CancellationException error) {
