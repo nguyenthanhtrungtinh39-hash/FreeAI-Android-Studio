@@ -64,7 +64,7 @@ public final class ProjectZipImporter {
         return path;
     }
 
-    private static boolean isTextSource(String path) {
+    public static boolean isTextSource(String path) {
         String lower = path.toLowerCase(Locale.ROOT);
         // Do not import common local credentials or signing material into the agent workspace.
         String[] sensitive = {".env", "secret", "credential", "password", "keystore", "signing",
