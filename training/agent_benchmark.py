@@ -57,6 +57,7 @@ def load_cases(path):
 def score_case(case, response):
     answer = ""
     trace = []
+    trace_valid = True
     if isinstance(response, dict):
         choices = response.get("choices")
         if isinstance(choices, list) and choices and isinstance(choices[0], dict):
@@ -64,8 +65,17 @@ def score_case(case, response):
             if isinstance(message, dict) and isinstance(message.get("content"), str):
                 answer = message["content"]
         raw_trace = response.get("pyz_tool_trace", [])
-        if isinstance(raw_trace, list):
-            trace = [item for item in raw_trace if isinstance(item, dict)]
+        if not isinstance(raw_trace, list):
+            trace_valid = False
+        else:
+            trace_valid = all(
+                isinstance(item, dict)
+                and set(item) == {"name", "ok"}
+                and isinstance(item.get("name"), str)
+                and isinstance(item.get("ok"), bool)
+                for item in raw_trace
+            )
+            trace = raw_trace if trace_valid else []
 
     expected_tool = case["expected_tool"]
     if expected_tool is None:
@@ -81,13 +91,14 @@ def score_case(case, response):
         phrase.casefold() in answer.casefold()
         for phrase in case["expected_answer_contains"]
     )
-    passed = bool(answer.strip()) and tool_choice_correct and tool_execution_ok and answer_matches
+    passed = trace_valid and bool(answer.strip()) and tool_choice_correct and tool_execution_ok and answer_matches
     return {
         "id": case["id"],
         "passed": passed,
         "tool_choice_correct": tool_choice_correct,
         "tool_execution_ok": tool_execution_ok,
         "answer_matches": answer_matches,
+        "trace_valid": trace_valid,
         "answer": answer,
         "tool_trace": trace,
     }
