@@ -443,7 +443,9 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast("Không mở được tệp: "+e.getMessage());}
     }
     void showAiEditDialog(String path,String source){
-        if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model local trong Models trước");return;}
+        String remoteEndpoint=prefs.getString("remote_endpoint","").trim();
+        boolean useRemote=!remoteEndpoint.isEmpty();
+        if(!useRemote&&!LocalLlmBridge.isLoaded()){toast("Hãy nạp model local hoặc cấu hình PYZ server trước");return;}
         if(source.length()>24000){toast("Tệp quá dài cho một lần sửa. Hãy chọn tệp nhỏ hơn.");return;}
         EditText request=edit("Mô tả thay đổi muốn AI thực hiện",4);
         new AlertDialog.Builder(this).setTitle("Yêu cầu AI sửa: "+path).setMessage("AI sẽ tạo bản đề xuất. Tệp gốc không bị thay đổi cho đến khi bạn xác nhận lưu.")
@@ -456,7 +458,27 @@ public class MainActivity extends Activity {
                     try{
                         String system="Bạn là kỹ sư phần mềm. Trả về TOÀN BỘ nội dung tệp đã sửa, không dùng markdown fence, không giải thích bên ngoài. Giữ nguyên các phần không liên quan. Nếu thiếu thông tin, không tự bịa API.";
                         String prompt="Đường dẫn: "+path+"\nYÊU CẦU SỬA:\n"+instruction+"\n\nNỘI DUNG TỆP HIỆN TẠI:\n"+source;
-                        String proposal=stripCodeFence(LocalLlmBridge.generateWithSystemPrompt(system,prompt));
+                        String generated;
+                        if(useRemote){
+                            String completionEndpoint=remoteEndpoint;
+                            String agentSuffix="/v1/agent/completions";
+                            if(completionEndpoint.endsWith(agentSuffix)){
+                                completionEndpoint=completionEndpoint.substring(
+                                    0,completionEndpoint.length()-agentSuffix.length()
+                                )+"/v1/chat/completions";
+                            }
+                            String modelName=prefs.getString("remote_model","pyz");
+                            String token=SecureTokenStore.read(this);
+                            ModelProvider provider=ModelProviderFactory.create(
+                                completionEndpoint,modelName,token
+                            );
+                            generated=provider.generate(
+                                system,Collections.singletonList(new ChatTurn(ChatTurn.Role.USER,prompt)),null
+                            );
+                        }else{
+                            generated=LocalLlmBridge.generateWithSystemPrompt(system,prompt);
+                        }
+                        String proposal=stripCodeFence(generated);
                         runOnUiThread(()->showPatchPreview(path,source,proposal));
                     }catch(Throwable e){runOnUiThread(()->toast("AI sửa tệp lỗi: "+e.getMessage()));}
                 });
