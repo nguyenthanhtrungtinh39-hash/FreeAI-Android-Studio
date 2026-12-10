@@ -18,6 +18,35 @@ This directory contains a minimal authenticated Transformers/PyTorch inference g
 - Prompt tokenization is bounded by `PYZ_MAX_INPUT_TOKENS` (default 8192, hard cap 32768); prompts that exceed the model context window are rejected with HTTP 413 rather than silently truncated or sent to generation.
 - GPU loading selects BF16 when supported and FP16 otherwise; CPU fallback uses FP32. Model loading uses low-memory loading where supported, and generation runs in inference mode with KV caching. With Accelerate device dispatch, prompt tensors are placed on the input-embedding device rather than assuming the first arbitrary parameter is on the active device.
 
+## Tool and agent API
+
+Discover the allow-listed tools:
+
+```bash
+curl -H "Authorization: Bearer $PYZ_API_TOKEN" \
+  https://YOUR_HOST/v1/tools
+```
+
+Run a deterministic conversion directly:
+
+```bash
+curl -X POST https://YOUR_HOST/v1/tools/unit_converter \
+  -H "Authorization: Bearer $PYZ_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"value":72,"category":"temperature","from_unit":"f","to_unit":"c"}'
+```
+
+Run the experimental model/tool loop:
+
+```bash
+curl -X POST https://YOUR_HOST/v1/agent/completions \
+  -H "Authorization: Bearer $PYZ_API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"model":"pyz","messages":[{"role":"user","content":"Convert 72 F to C and explain briefly."}],"max_tool_calls":2}'
+```
+
+The agent endpoint asks the configured model for a strict JSON action. Only names in the server registry are executable; invalid tool names or arguments become tool errors, and the per-request call count is capped at three. A model may fail to follow the action format, so this experimental endpoint must be evaluated with the selected model before being exposed as a dependable assistant feature. It does not provide shell access, arbitrary code execution, filesystem access, or network tools.
+
 ## Local setup
 
 Use Python 3.11+ in a virtual environment:
