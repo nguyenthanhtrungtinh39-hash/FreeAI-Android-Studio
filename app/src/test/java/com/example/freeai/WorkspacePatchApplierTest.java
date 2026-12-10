@@ -98,6 +98,22 @@ public class WorkspacePatchApplierTest {
     }
 
     @Test
+    public void refusesToOverwriteAFileRequestedAsNew() throws Exception {
+        workspace.writeText("new.txt", "someone else's file");
+        try {
+            WorkspacePatchApplier.apply(
+                workspace,
+                Arrays.asList(new WorkspacePatchApplier.Change("new.txt", null, "replacement")),
+                true
+            );
+            fail("Expected existing-file conflict");
+        } catch (IllegalStateException expected) {
+            assertTrue(expected.getMessage().contains("already exists"));
+            assertEquals("someone else's file", workspace.readText("new.txt"));
+        }
+    }
+
+    @Test
     public void rejectsStalePreviewWithoutChangingFiles() throws Exception {
         workspace.writeText("a.txt", "newer content");
         try {
