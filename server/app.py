@@ -297,7 +297,7 @@ def create_app(
                 raise HTTPException(status_code=503, detail="Inference failed") from exc
         finally:
             inference_slots.release()
-        if not answer:
+        if not isinstance(answer, str) or not answer.strip():
             raise HTTPException(status_code=503, detail="Model returned an empty answer")
         now = int(time.time())
         return {
