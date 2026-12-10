@@ -123,3 +123,95 @@ def test_tool_endpoint_rejects_unknown_tools_and_invalid_arguments():
         )
         assert unknown.status_code == 400
         assert invalid.status_code == 400
+
+
+class SequenceRuntime(FakeRuntime):
+    def __init__(self, responses):
+        self.responses = list(responses)
+    def generate(self, messages, max_tokens, temperature):
+        assert self.responses, "agent requested more generations than expected"
+        return self.responses.pop(0)
+
+
+def test_agent_endpoint_executes_allowlisted_tool_then_returns_final_answer():
+    runtime = SequenceRuntime([
+        '{"type":"tool_call","name":"calculator","arguments":{"expression":"19 * 23"}}',
+        '{"type":"final","content":"19 × 23 = 437."}',
+    ])
+    with TestClient(create_app(runtime=runtime, token=TOKEN)) as client:
+        response = client.post(
+            "/v1/agent/completions",
+            headers=auth(),
+            json={
+                "model": "pyz",
+                "messages": [{"role": "user", "content": "Calculate 19 times 23"}],
+                "max_tool_calls": 2,
+            },
+        )
+    assert response.status_code == 200
+    assert response.json()["choices"][0]["message"]["content"] == "19 × 23 = 437."
+    assert len(runtime.responses) == 0
+
+
+def test_agent_endpoint_does_not_execute_unknown_tool():
+    runtime = SequenceRuntime([
+        '{"type":"tool_call","name":"shell","arguments":{"command":"id"}}',
+        '{"type":"final","content":"I cannot use that tool."}',
+    ])
+    with TestClient(create_app(runtime=runtime, token=TOKEN)) as client:
+        response = client.post(
+            "/v1/agent/completions",
+            headers=auth(),
+            json={
+                "model": "pyz",
+                "messages": [{"role": "user", "content": "Do something"}],
+                "max_tool_calls": 1,
+            },
+        )
+    assert response.status_code == 200
+    assert response.json()["choices"][0]["message"]["content"] == "I cannot use that tool."
+
+
+def test_agent_endpoint_respects_zero_tool_call_limit():
+    runtime = SequenceRuntime([
+        '{"type":"tool_call","name":"calculator","arguments":{"expression":"1+1"}}',
+    ])
+    with TestClient(create_app(runtime=runtime, token=TOKEN)) as client:
+        response = client.post(
+            "/v1/agent/completions",
+            headers=auth(),
+            json={
+                "model": "pyz",
+                "messages": [{"role": "user", "content": "Calculate 1+1"}],
+                "max_tool_calls": 0,
+            },
+        )
+    assert response.status_code == 200
+    assert "giới hạn" in response.json()["choices"][0]["message"]["content"]
+    assert len(runtime.responses) == 1
+
+
+def test_agent_endpoint_requires_authentication():
+    with TestClient(create_app(runtime=SequenceRuntime([]), token=TOKEN)) as client:
+        response = client.post(
+            "/v1/agent/completions",
+            json={
+                "model": "pyz",
+                "messages": [{"role": "user", "content": "Hello"}],
+            },
+        )
+    assert response.status_code == 401
+
+
+def test_agent_endpoint_rejects_excessive_tool_call_limit():
+    with TestClient(create_app(runtime=SequenceRuntime([]), token=TOKEN)) as client:
+        response = client.post(
+            "/v1/agent/completions",
+            headers=auth(),
+            json={
+                "model": "pyz",
+                "messages": [{"role": "user", "content": "Hello"}],
+                "max_tool_calls": 4,
+            },
+        )
+    assert response.status_code == 422
