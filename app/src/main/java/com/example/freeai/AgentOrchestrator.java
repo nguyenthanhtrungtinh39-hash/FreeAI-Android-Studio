@@ -171,6 +171,9 @@ public final class AgentOrchestrator {
                             throw new CompletionException(error);
                         }
                     }, executor);
+                future.whenComplete((value, error) -> {
+                    if (error != null) abort.set(true);
+                });
                 futuresByTaskId.put(task.getId(), future);
                 allFutures.add(future);
             }
