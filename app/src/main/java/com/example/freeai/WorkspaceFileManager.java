@@ -19,7 +19,7 @@ import java.util.UUID;
  *
  * This is the file-operation layer only; it does not itself run an AI model.
  */
-public final class WorkspaceFileManager {
+public final class WorkspaceFileManager implements WorkspacePatchApplier.WorkspaceAccess {
     private static final int MAX_TEXT_READ_BYTES = 2 * 1024 * 1024;
     private final File root;
 
