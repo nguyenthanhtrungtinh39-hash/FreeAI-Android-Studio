@@ -162,13 +162,20 @@ def test_agent_endpoint_executes_allowlisted_tool_then_returns_final_answer():
             headers=auth(),
             json={
                 "model": "pyz",
-                "messages": [{"role": "user", "content": "Calculate 19 times 23"}],
+                "messages": [
+                    {"role": "system", "content": "System baseline."},
+                    {"role": "user", "content": "Calculate 19 times 23"},
+                ],
                 "max_tool_calls": 2,
             },
         )
     assert response.status_code == 200
     assert response.json()["choices"][0]["message"]["content"] == "19 × 23 = 437."
     assert response.json()["pyz_tool_trace"] == [{"name": "calculator", "ok": True}]
+    first_system = runtime.calls[0][0]
+    assert first_system["role"] == "system"
+    assert "System baseline." in first_system["content"]
+    assert "PYZ TOOL PROTOCOL" in first_system["content"]
     assert len(runtime.responses) == 0
 
 
