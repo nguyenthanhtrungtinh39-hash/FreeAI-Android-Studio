@@ -392,8 +392,12 @@ def create_app(
                     tool_result = {"ok": True, "result": result}
                 except ToolInputError as exc:
                     tool_result = {"ok": False, "error": str(exc)}
+                registered_name = next(
+                    (item["name"] for item in TOOL_CATALOG if item["name"] == name),
+                    "unknown",
+                )
                 tool_trace.append({
-                    "name": name if isinstance(name, str) else "invalid",
+                    "name": registered_name,
                     "ok": tool_result["ok"],
                 })
                 messages.append({"role": "assistant", "content": raw.strip()})
