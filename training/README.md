@@ -99,7 +99,7 @@ No actual PYZ fine-tuning has been completed yet. CI validates source and datase
 
 A ready-to-run Colab notebook for the first GPU smoke test is available here:
 
-- [Open PYZ LoRA notebook in Google Colab](https://colab.research.google.com/github/nguyenthanhtrungtinh39-hash/FreeAI-Android-Studio/blob/feature/modal-gpu-inference/training/colab/PYZ_LoRA_Colab.ipynb)
+- [Open PYZ LoRA notebook in Google Colab](https://colab.research.google.com/github/nguyenthanhtrungtinh39-hash/FreeAI-Android-Studio/blob/feature/pyz-tool-runtime-v1/training/colab/PYZ_LoRA_Colab.ipynb)
 - [Notebook instructions](colab/README.md)
 
 The notebook checks GPU availability, validates the checked-in datasets, runs a small LoRA experiment, generates benchmark outputs, and optionally copies results to the user's Google Drive. It does not push files to GitHub or request a GitHub token. The starter dataset is only a smoke-test fixture, not enough to establish meaningful model capability.
