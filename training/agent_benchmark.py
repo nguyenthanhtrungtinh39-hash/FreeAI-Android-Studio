@@ -31,12 +31,15 @@ def load_cases(path):
         for message in messages:
             if (not isinstance(message, dict)
                     or set(message) != {"role", "content"}
+                    or not isinstance(message["role"], str)
                     or message["role"] not in ALLOWED_ROLES
                     or not isinstance(message["content"], str)
                     or not message["content"].strip()):
                 raise ValueError(f"line {line_number}: invalid message")
         expected_tool = case["expected_tool"]
-        if expected_tool is not None and expected_tool not in ALLOWED_TOOLS:
+        if expected_tool is not None and (
+            not isinstance(expected_tool, str) or expected_tool not in ALLOWED_TOOLS
+        ):
             raise ValueError(f"line {line_number}: unsupported expected_tool")
         expected_text = case["expected_answer_contains"]
         if (not isinstance(expected_text, list)
