@@ -78,12 +78,29 @@ public final class OpenAiCompatibleProvider implements ModelProvider {
             if (status < 200 || status >= 300)
                 throw new IllegalStateException("Server HTTP " + status + ": "
                     + response.substring(0, Math.min(500, response.length())));
-            JSONArray choices = new JSONObject(response.toString()).optJSONArray("choices");
+            JSONObject responseJson = new JSONObject(response.toString());
+            JSONArray choices = responseJson.optJSONArray("choices");
             if (choices == null || choices.length() == 0)
                 throw new IllegalStateException("Server response has no choices");
             JSONObject message = choices.getJSONObject(0).optJSONObject("message");
             String answer = message == null ? "" : message.optString("content", "");
             if (answer.trim().isEmpty()) throw new IllegalStateException("Server returned empty answer");
+            JSONArray toolTrace = responseJson.optJSONArray("pyz_tool_trace");
+            if (toolTrace != null && toolTrace.length() > 0) {
+                StringBuilder traceText = new StringBuilder("\\n\\n[PYZ đã thử công cụ: ");
+                for (int i = 0; i < toolTrace.length(); i++) {
+                    if (i > 0) traceText.append(", ");
+                    JSONObject item = toolTrace.optJSONObject(i);
+                    if (item == null) {
+                        traceText.append("invalid");
+                        continue;
+                    }
+                    traceText.append(item.optString("name", "unknown"));
+                    traceText.append(item.optBoolean("ok", false) ? " · OK" : " · lỗi");
+                }
+                traceText.append("]");
+                answer = answer.trim() + traceText;
+            }
             return answer.trim();
         } finally {
             connection.disconnect();
