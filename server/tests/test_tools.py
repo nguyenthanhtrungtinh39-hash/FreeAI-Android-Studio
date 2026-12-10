@@ -264,7 +264,7 @@ def test_agent_endpoint_marks_tool_output_as_untrusted_context():
         "UNTRUSTED TOOL RESULT" in message["content"]
         and '"result": {"value": 100, "category": "length"' in message["content"]
         for message in runtime.calls[1]
-        if message["role"] == "system"
+        if message["role"] == "user"
     )
 
 
