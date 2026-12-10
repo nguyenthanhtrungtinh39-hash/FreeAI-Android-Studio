@@ -163,6 +163,8 @@ public class AgentOrchestratorTest {
         FakeProvider provider = new FakeProvider() {
             @Override public String generate(String systemPrompt, List<ChatTurn> turns,
                                              CancellationToken cancellation) {
+                prompts.add(systemPrompt);
+                userInputs.add(turns.get(0).getContent());
                 char[] chars = new char[9000];
                 java.util.Arrays.fill(chars, 'x');
                 return new String(chars);
