@@ -11,8 +11,16 @@ from pathlib import Path
 import torch
 from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
-from validate_benchmark import load_jsonl
-from benchmark_utils import calculate_input_budget, get_model_context_limit, resolve_input_device
+try:
+    from .validate_benchmark import load_jsonl
+    from .benchmark_utils import (
+        calculate_input_budget, get_model_context_limit, resolve_input_device
+    )
+except ImportError:
+    from validate_benchmark import load_jsonl
+    from benchmark_utils import (
+        calculate_input_budget, get_model_context_limit, resolve_input_device
+    )
 
 
 def sha256_file(path: Path):
