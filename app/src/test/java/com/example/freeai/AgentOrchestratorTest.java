@@ -176,6 +176,7 @@ public class AgentOrchestratorTest {
         String first = result.getOutputs().get(0).getContent();
         assertTrue(first.length() < 6100);
         assertTrue(first.endsWith("[Agent output truncated to keep downstream context bounded.]"));
+        assertTrue(first.contains("\n[Agent output truncated"));
         assertTrue(provider.userInputs.get(1).length() < 7000);
     }
 
