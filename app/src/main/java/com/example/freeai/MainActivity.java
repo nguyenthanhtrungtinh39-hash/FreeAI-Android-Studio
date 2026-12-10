@@ -369,9 +369,11 @@ public class MainActivity extends Activity {
         agentRunCancelled.set(false);
         agentRunActive=true;
         showApp();
-        toast(roleOverrides.isEmpty()
-            ?"Agent Pipeline: Planner trước, UI và Android có thể chạy song song trên server…"
-            :"Agent Pipeline đang định tuyến các vai trò; provider hỗ trợ sẽ chạy task độc lập song song…");
+        boolean allRemoteProviders=!defaultEndpoint.isEmpty()
+            ||roleOverrides.size()==AgentRole.values().length;
+        toast(allRemoteProviders
+            ?"Agent Pipeline: Planner trước; UI và Android có thể chạy song song nếu server hỗ trợ…"
+            :"Agent Pipeline đang chạy tuần tự vì có model local hoặc provider chưa hỗ trợ đồng thời…");
         aiExecutor.execute(()->{
             try{
                 AgentOrchestrator orchestrator=roleOverrides.isEmpty()
