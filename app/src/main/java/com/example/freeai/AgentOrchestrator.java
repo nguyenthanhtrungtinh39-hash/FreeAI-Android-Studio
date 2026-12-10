@@ -112,7 +112,7 @@ public final class AgentOrchestrator {
                 String normalizedAnswer = answer.trim();
                 if (normalizedAnswer.length() > MAX_AGENT_OUTPUT_CHARS) {
                     normalizedAnswer = normalizedAnswer.substring(0, MAX_AGENT_OUTPUT_CHARS)
-                        + "\\n[Agent output truncated to keep downstream context bounded.]";
+                        + "\n[Agent output truncated to keep downstream context bounded.]";
                 }
                 AgentOutput output = new AgentOutput(task.getId(), role, normalizedAnswer);
                 outputs.add(output);
