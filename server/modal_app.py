@@ -25,6 +25,7 @@ image = (
         "uvicorn[standard]>=0.30,<1",
         "pydantic>=2.8,<3",
         "transformers>=4.45,<5",
+        "accelerate>=0.34,<2",
         "torch>=2.2",
     )
     .add_local_dir("server", remote_path=SERVER_DIR)
