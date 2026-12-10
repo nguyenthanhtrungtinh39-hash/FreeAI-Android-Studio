@@ -287,12 +287,11 @@ public class MainActivity extends Activity {
                     ||lower.contains("/build/")||lower.startsWith("build/")
                     ||lower.contains("/.gradle/")||lower.contains("/node_modules/")
                     ||lower.contains("/dist/"))continue;
-                String[] blocked={".env","secret","credential","password","keystore","signing",
-                    "local.properties","gradle.properties","google-services.json",".npmrc",".netrc",
-                    ".pem",".p12",".pfx",".jks",".key"};
-                boolean sensitive=false;
-                for(String marker:blocked)if(lower.contains(marker)){sensitive=true;break;}
-                if(sensitive)continue;
+                try{
+                    WorkspacePatchApplier.validatePath(path);
+                }catch(RuntimeException sensitiveOrUnsafe){
+                    continue;
+                }
                 String[] allowed={".java",".kt",".kts",".xml",".gradle",".py",".js",".jsx",
                     ".ts",".tsx",".json",".md",".txt",".yaml",".yml",".html",".css",".sh",
                     ".toml",".sql",".c",".cc",".cpp",".h",".hpp",".go",".rs",".swift",
@@ -945,7 +944,10 @@ public class MainActivity extends Activity {
     private String readTextAttachment(Uri uri,String displayName){
         if(displayName==null)return "";
         String lower=displayName.toLowerCase(Locale.ROOT);
-        String[] blocked={".env","credentials","secrets","password","id_rsa",".pem",".p12",".pfx",".jks",".keystore",
+        String[] blocked={".env","credentials","secrets","secret","password","id_rsa","id_ed25519",
+            "authorized_keys","known_hosts","private_key","service-account","service_account",
+            "firebase-adminsdk","client_secret","api_key","apikey","oauth",".ssh",".pem",".p12",
+            ".pfx",".jks",".keystore",".crt",".cer",".der",".p8",".mobileprovision",
             "local.properties","gradle.properties","google-services.json",".npmrc",".netrc"};
         for(String marker:blocked)if(lower.contains(marker))return "";
         String[] allowed={".java",".kt",".kts",".xml",".gradle",".py",".js",".ts",".jsx",".tsx",
