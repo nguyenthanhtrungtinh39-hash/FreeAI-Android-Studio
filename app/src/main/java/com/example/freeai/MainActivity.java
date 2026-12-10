@@ -446,11 +446,11 @@ public class MainActivity extends Activity {
         String remoteEndpoint=prefs.getString("remote_endpoint","").trim();
         boolean useRemote=!remoteEndpoint.isEmpty();
         if(!useRemote&&!LocalLlmBridge.isLoaded()){toast("Hãy nạp model local hoặc cấu hình PYZ server trước");return;}
-        int sourceLimit=useRemote?4000:24000;
+        int sourceLimit=useRemote?4000:1200;
         if(source.length()>sourceLimit){
             toast(useRemote
                 ?"Tệp quá dài cho lượt sửa qua server (giới hạn 4.000 ký tự). Hãy chọn tệp nhỏ hơn hoặc dùng model local."
-                :"Tệp quá dài cho một lần sửa. Hãy chọn tệp nhỏ hơn.");
+                :"Model local hiện giới hạn 1.200 ký tự mỗi lần sửa do context 1K. Hãy chọn tệp nhỏ hơn hoặc cấu hình server.");
             return;
         }
         EditText request=edit("Mô tả thay đổi muốn AI thực hiện",4);
@@ -482,7 +482,7 @@ public class MainActivity extends Activity {
                                 system,Collections.singletonList(new ChatTurn(ChatTurn.Role.USER,prompt)),null
                             );
                         }else{
-                            generated=LocalLlmBridge.generateWithSystemPrompt(system,prompt);
+                            generated=LocalLlmBridge.generateWithSystemPrompt(system,prompt,384);
                         }
                         String proposal=stripCodeFence(generated);
                         runOnUiThread(()->showPatchPreview(path,source,proposal));
