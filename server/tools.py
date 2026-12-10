@@ -152,6 +152,8 @@ _TOOL_HANDLERS: dict[str, tuple[set[str], Callable[..., dict[str, Any]]]] = {
 }
 
 def execute_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    if not isinstance(name, str):
+        raise ToolInputError("Tool name must be a string")
     handler = _TOOL_HANDLERS.get(name)
     if handler is None:
         raise ToolInputError("Unknown tool")
