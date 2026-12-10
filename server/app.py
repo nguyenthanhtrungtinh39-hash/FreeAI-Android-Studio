@@ -100,7 +100,7 @@ def _bounded_env_int(name: str, default: int, minimum: int, maximum: int) -> int
 
 
 def configured_token_cap() -> int:
-    return _bounded_env_int("PYZ_MAX_NEW_TOKENS", 512, 1, 1024)
+    return _bounded_env_int("PYZ_MAX_NEW_TOKENS", 1024, 1, 1024)
 
 
 def configured_input_cap() -> int:
