@@ -302,7 +302,7 @@ def test_agent_endpoint_rejects_non_string_tool_name_without_crashing():
             },
         )
     assert response.status_code == 200
-    assert response.json()["pyz_tool_trace"] == [{"name": "invalid", "ok": False}]
+    assert response.json()["pyz_tool_trace"] == [{"name": "unknown", "ok": False}]
 
 
 def test_agent_endpoint_rejects_extra_fields_in_tool_action():
