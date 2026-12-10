@@ -47,7 +47,7 @@ public class WorkspacePatchApplierTest {
         assertEquals("old main", workspace.readText(
             result.getBackupDirectory() + "/src/Main.java.bak"
         ));
-        assertEquals(3, result.getChangedPaths().size());
+        assertEquals(2, result.getChangedPaths().size());
     }
 
     @Test
@@ -80,6 +80,7 @@ public class WorkspacePatchApplierTest {
             result.getBackupDirectory() + "/src/B.java.bak"
         ));
         assertEquals("class NewHelper {}", workspace.readText("src/NewHelper.java"));
+        assertEquals(3, result.getChangedPaths().size());
     }
 
     @Test
