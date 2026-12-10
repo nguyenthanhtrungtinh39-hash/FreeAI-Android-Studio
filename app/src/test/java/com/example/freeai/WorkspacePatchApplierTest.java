@@ -51,6 +51,32 @@ public class WorkspacePatchApplierTest {
     }
 
     @Test
+    public void parsesAndAppliesAnApprovedMultiFileModelPatch() throws Exception {
+        workspace.writeText("src/A.java", "class A {}");
+        workspace.writeText("src/B.java", "class B {}");
+        java.util.LinkedHashMap<String, String> originals = new java.util.LinkedHashMap<>();
+        originals.put("src/A.java", "class A {}");
+        originals.put("src/B.java", "class B {}");
+        String json = "{\\"changes\\":["
+            + "{\\"path\\":\\"src/A.java\\",\\"replacement\\":\\"class A { int a; }\\"},"
+            + "{\\"path\\":\\"src/B.java\\",\\"replacement\\":\\"class B { int b; }\\"}"
+            + "]}";
+        java.util.List<WorkspacePatchApplier.Change> changes =
+            WorkspacePatchParser.parse(json, originals);
+
+        WorkspacePatchApplier.Result result = WorkspacePatchApplier.apply(workspace, changes, true);
+
+        assertEquals("class A { int a; }", workspace.readText("src/A.java"));
+        assertEquals("class B { int b; }", workspace.readText("src/B.java"));
+        assertEquals("class A {}", workspace.readText(
+            result.getBackupDirectory() + "/src/A.java.bak"
+        ));
+        assertEquals("class B {}", workspace.readText(
+            result.getBackupDirectory() + "/src/B.java.bak"
+        ));
+    }
+
+    @Test
     public void refusesToApplyWithoutExplicitApproval() throws Exception {
         workspace.writeText("a.txt", "old");
         try {
