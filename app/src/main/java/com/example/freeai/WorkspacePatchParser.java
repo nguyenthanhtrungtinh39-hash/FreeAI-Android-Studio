@@ -132,6 +132,7 @@ public final class WorkspacePatchParser {
                 }
                 String key = parseString();
                 if (object.containsKey(key)) fail("Duplicate JSON object key");
+                if (object.size() >= 32) fail("JSON object has too many keys");
                 skipWhitespace();
                 expect(':');
                 object.put(key, parseValue(depth));
@@ -147,6 +148,7 @@ public final class WorkspacePatchParser {
             List<Object> array = new ArrayList<>();
             if (take(']')) return array;
             while (true) {
+                if (array.size() >= 20) fail("JSON array has too many elements");
                 array.add(parseValue(depth));
                 skipWhitespace();
                 if (take(']')) return array;
@@ -216,6 +218,7 @@ public final class WorkspacePatchParser {
                 while (index < source.length() && isDigit(source.charAt(index))) index++;
                 if (exponentStart == index) return fail("Invalid JSON exponent");
             }
+            if (index - start > 128) return fail("JSON number is too long");
             try {
                 return new BigDecimal(source.substring(start, index));
             } catch (NumberFormatException e) {
