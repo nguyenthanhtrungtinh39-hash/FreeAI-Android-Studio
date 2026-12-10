@@ -946,7 +946,7 @@ public class MainActivity extends Activity {
         String lower=displayName.toLowerCase(Locale.ROOT);
         String[] blocked={".env","credentials","secrets","secret","password","id_rsa","id_ed25519",
             "authorized_keys","known_hosts","private_key","service-account","service_account",
-            "firebase-adminsdk","client_secret","api_key","apikey","oauth",".ssh",".pem",".p12",
+            "firebase-adminsdk","client_secret","api_key","apikey",".ssh",".pem",".p12",
             ".pfx",".jks",".keystore",".crt",".cer",".der",".p8",".mobileprovision",
             "local.properties","gradle.properties","google-services.json",".npmrc",".netrc"};
         for(String marker:blocked)if(lower.contains(marker))return "";
