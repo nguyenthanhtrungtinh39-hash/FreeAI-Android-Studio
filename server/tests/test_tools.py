@@ -322,3 +322,21 @@ def test_agent_endpoint_rejects_extra_fields_in_tool_action():
     assert response.status_code == 200
     assert "không có công cụ nào được thực thi" in response.json()["choices"][0]["message"]["content"]
     assert response.json()["pyz_tool_trace"] == []
+
+
+def test_direct_tool_endpoint_sanitizes_unexpected_handler_errors(monkeypatch):
+    import app as app_module
+
+    def broken_handler(name, arguments):
+        raise RuntimeError("private filesystem path")
+
+    monkeypatch.setattr(app_module, "execute_tool", broken_handler)
+    with TestClient(create_app(runtime=FakeRuntime(), token=TOKEN)) as client:
+        response = client.post(
+            "/v1/tools/calculator",
+            json={"expression": "1+1"},
+            headers=auth(),
+        )
+    assert response.status_code == 500
+    assert response.json()["detail"] == "Tool execution failed"
+    assert "private filesystem path" not in response.text
