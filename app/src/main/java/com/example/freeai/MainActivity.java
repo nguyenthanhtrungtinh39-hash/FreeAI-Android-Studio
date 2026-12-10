@@ -541,7 +541,7 @@ public class MainActivity extends Activity {
         form.addView(requestInput);
         AlertDialog dialog=new AlertDialog.Builder(this)
             .setTitle("AI đề xuất sửa nhiều tệp")
-            .setMessage("Chọn tối đa 3 tệp với server (tổng 3.000 ký tự) hoặc 2 tệp với model local (tổng 1.200 ký tự). Tất cả thay đổi sẽ được xem trước và xác nhận cùng lúc.")
+            .setMessage("Mỗi dòng là một đường dẫn; thêm dấu + ở đầu để tạo tệp mới. Tối đa 3 tệp với server (tổng 3.000 ký tự) hoặc 2 tệp với model local (tổng 1.200 ký tự). Tất cả thay đổi được xem trước và xác nhận cùng lúc.")
             .setView(form).setPositiveButton("Tạo đề xuất",null)
             .setNegativeButton("Hủy",null).create();
         dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
