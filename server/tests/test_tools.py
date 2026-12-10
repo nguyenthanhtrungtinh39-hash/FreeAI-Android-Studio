@@ -115,6 +115,20 @@ def test_authenticated_client_can_discover_and_run_tools():
         assert converted.status_code == 200
         assert converted.json()["result"]["result"] == 5000
 
+def test_tool_endpoint_rejects_non_object_and_oversized_bodies():
+    with TestClient(create_app(runtime=FakeRuntime(), token=TOKEN)) as client:
+        non_object = client.post(
+            "/v1/tools/calculator", json=["not", "an", "object"], headers=auth()
+        )
+        oversized = client.post(
+            "/v1/tools/calculator",
+            content=b'{"expression":"' + (b"1" * 5000) + b'"}',
+            headers={**auth(), "Content-Type": "application/json"},
+        )
+    assert non_object.status_code == 400
+    assert oversized.status_code == 413
+
+
 def test_tool_endpoint_rejects_unknown_tools_and_invalid_arguments():
     with TestClient(create_app(runtime=FakeRuntime(), token=TOKEN)) as client:
         unknown = client.post(
