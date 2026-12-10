@@ -282,3 +282,22 @@ def test_agent_endpoint_treats_non_json_model_output_as_final_text():
     assert response.status_code == 200
     assert response.json()["choices"][0]["message"]["content"] == "The answer is 42."
     assert response.json()["pyz_tool_trace"] == []
+
+
+def test_agent_endpoint_rejects_non_string_tool_name_without_crashing():
+    runtime = SequenceRuntime([
+        '{"type":"tool_call","name":["calculator"],"arguments":{"expression":"1+1"}}',
+        '{"type":"final","content":"Invalid tool request rejected."}',
+    ])
+    with TestClient(create_app(runtime=runtime, token=TOKEN)) as client:
+        response = client.post(
+            "/v1/agent/completions",
+            headers=auth(),
+            json={
+                "model": "pyz",
+                "messages": [{"role": "user", "content": "Try a malformed tool call"}],
+                "max_tool_calls": 1,
+            },
+        )
+    assert response.status_code == 200
+    assert response.json()["pyz_tool_trace"] == [{"name": "invalid", "ok": False}]
