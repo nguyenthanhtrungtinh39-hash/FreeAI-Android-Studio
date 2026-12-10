@@ -349,16 +349,22 @@ public class MainActivity extends Activity {
         String brief=buildAgentBrief();
         if(brief.trim().isEmpty()){toast("Hãy gửi yêu cầu đầu tiên trong Chat");return;}
         toast(roleOverrides.isEmpty()
-            ?"Agent Pipeline đang chạy tuần tự trên backend mặc định…"
-            :"Agent Pipeline đang định tuyến các vai trò tới model server riêng…");
+            ?"Agent Pipeline: Planner trước, UI và Android có thể chạy song song trên server…"
+            :"Agent Pipeline đang định tuyến các vai trò; provider hỗ trợ sẽ chạy task độc lập song song…");
         aiExecutor.execute(()->{
             try{
                 AgentOrchestrator orchestrator=roleOverrides.isEmpty()
                     ?new AgentOrchestrator(provider)
                     :AgentOrchestrator.usingRouter(new AgentProviderRouter(provider,roleOverrides));
-                AgentOrchestrator.RunResult result=orchestrator.run(
-                    brief,Arrays.asList(AgentRole.values()),null,null
-                );
+                AgentTaskGraph graph=new AgentTaskGraph(Arrays.asList(
+                    new AgentTaskGraph.Task("plan",AgentRole.PLANNER,Collections.<String>emptyList()),
+                    new AgentTaskGraph.Task("ui-design",AgentRole.UI_DESIGNER,Collections.singletonList("plan")),
+                    new AgentTaskGraph.Task("android-implementation",AgentRole.ANDROID_DEVELOPER,Collections.singletonList("plan")),
+                    new AgentTaskGraph.Task("review",AgentRole.REVIEWER,Arrays.asList("ui-design","android-implementation")),
+                    new AgentTaskGraph.Task("bug-fix",AgentRole.BUG_FIXER,Collections.singletonList("review")),
+                    new AgentTaskGraph.Task("build-review",AgentRole.BUILD_AGENT,Collections.singletonList("bug-fix"))
+                ));
+                AgentOrchestrator.RunResult result=orchestrator.run(brief,graph,null,null);
                 StringBuilder report=new StringBuilder();
                 report.append("\n\n=== PYZAGENT PIPELINE · ").append(result.getRunId()).append(" ===");
                 for(AgentOrchestrator.AgentOutput output:result.getOutputs()){
