@@ -26,7 +26,7 @@ Chi tiết và các cổng phát hành nằm trong:
 ## Trạng thái ứng dụng Android 0.8
 
 - **Chat:** hội thoại với model GGUF được nạp trên thiết bị; có chế độ Ask / Code / Plan và lưu lịch sử.
-- **Agents:** Planner, UI Designer, Developer, Reviewer, Bug Fixer và Build Agent. Pipeline cũ vẫn chạy tuần tự; lõi mới hỗ trợ task graph có dependency, kiểm tra chu trình và chỉ truyền kết quả của task phụ thuộc. Các vai trò vẫn là prompt chạy qua cùng provider, chưa phải các foundation model độc lập và chưa chạy song song.
+- **Agents:** Planner, UI Designer, Developer, Reviewer, Bug Fixer và Build Agent. Pipeline cũ vẫn chạy tuần tự; lõi mới hỗ trợ task graph có dependency, kiểm tra chu trình và chỉ truyền kết quả của task phụ thuộc. Lõi hiện có router để ánh xạ từng vai trò sang provider/model deployment riêng; tuy nhiên giao diện Android chưa có màn hình cấu hình ánh xạ này, các pipeline mặc định vẫn dùng một provider và chạy tuần tự.
 - **Files:** nhập ZIP dự án, đọc tệp văn bản, xem trước đề xuất thay thế một tệp và xác nhận trước khi lưu; có sao lưu.
 - **Models:** có thể chọn GGUF local hoặc endpoint HTTPS tự quản lý tương thích OpenAI Chat Completions. Client hỗ trợ bearer token và lưu token mã hóa bằng Android Keystore. Repository có gateway Transformers/PyTorch prototype, nhưng chưa có server PYZ được triển khai sẵn.
 - **Evolution Lab:** phân tích workspace và tạo báo cáo đề xuất. Hiện chưa tự sửa nhiều tệp, tự chạy Gradle, tự phát hành hay tự nâng cấp ứng dụng.
