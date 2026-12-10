@@ -249,7 +249,8 @@ public class MainActivity extends Activity {
         });
     }
 
-    // Each specialist token uses an isolated Android Keystore alias.\n    String agentTokenId(AgentRole role){
+    // Each specialist token uses an isolated Android Keystore alias.
+    String agentTokenId(AgentRole role){
         return "agent_"+role.name().toLowerCase(Locale.ROOT);
     }
 
