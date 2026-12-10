@@ -249,17 +249,45 @@ public class MainActivity extends Activity {
         });
     }
 
+    String agentTokenId(AgentRole role){
+        return "agent_"+role.name().toLowerCase(Locale.ROOT);
+    }
+
     void runAgentPipeline(){
-        ModelProvider provider=ModelProviderFactory.create(prefs.getString("remote_endpoint",""),prefs.getString("remote_model","pyz"));
-        if(prefs.getString("remote_endpoint","").isEmpty()&&!LocalLlmBridge.isLoaded()){
-            toast("Hãy nạp GGUF hoặc cấu hình server trong Models");return;
+        String defaultEndpoint=prefs.getString("remote_endpoint","");
+        String defaultModel=prefs.getString("remote_model","pyz");
+        final ModelProvider provider;
+        final Map<AgentRole,ModelProvider> roleOverrides=new EnumMap<>(AgentRole.class);
+        try{
+            provider=ModelProviderFactory.create(defaultEndpoint,defaultModel,SecureTokenStore.read(this));
+            for(AgentRole role:AgentRole.values()){
+                String roleEndpoint=prefs.getString("agent_endpoint_"+role.name(),"").trim();
+                if(roleEndpoint.isEmpty())continue;
+                if(!roleEndpoint.startsWith("https://")){
+                    toast("Endpoint của "+role.getTitle()+" phải dùng HTTPS");return;
+                }
+                String roleModel=prefs.getString("agent_model_"+role.name(),"").trim();
+                if(roleModel.isEmpty())roleModel=defaultModel;
+                String roleToken=SecureTokenStore.read(this,agentTokenId(role));
+                roleOverrides.put(role,ModelProviderFactory.create(roleEndpoint,roleModel,roleToken));
+            }
+        }catch(Exception error){toast("Không đọc được cấu hình Agent: "+error.getMessage());return;}
+
+        boolean hasLocalFallback=defaultEndpoint.isEmpty()
+            && roleOverrides.size()<AgentRole.values().length;
+        if(hasLocalFallback&&!LocalLlmBridge.isLoaded()){
+            toast("Nạp GGUF hoặc cấu hình server mặc định cho các vai trò chưa có server riêng");return;
         }
         String brief=prefs.getString("last_user_request","");
         if(brief.trim().isEmpty()){toast("Hãy gửi yêu cầu đầu tiên trong Chat");return;}
-        toast("Agent Pipeline đang chạy tuần tự trên máy…");
+        toast(roleOverrides.isEmpty()
+            ?"Agent Pipeline đang chạy tuần tự trên backend mặc định…"
+            :"Agent Pipeline đang định tuyến các vai trò tới model server riêng…");
         aiExecutor.execute(()->{
             try{
-                AgentOrchestrator orchestrator=new AgentOrchestrator(provider);
+                AgentOrchestrator orchestrator=roleOverrides.isEmpty()
+                    ?new AgentOrchestrator(provider)
+                    :AgentOrchestrator.usingRouter(new AgentProviderRouter(provider,roleOverrides));
                 AgentOrchestrator.RunResult result=orchestrator.run(
                     brief,Arrays.asList(AgentRole.values()),null,null
                 );
@@ -468,6 +496,58 @@ public class MainActivity extends Activity {
         remote.addView(testRemote);space(remote,7);
         remote.addView(text(prefs.getString("remote_endpoint","").isEmpty()?"Chế độ hiện tại: GGUF local":"Chế độ hiện tại: PYZ self-hosted",11,ACCENT,false));
         content.addView(remote);space(content,12);
+
+        LinearLayout routing=panel();
+        routing.addView(text("AGENT MODEL ROUTING",15,FG,true));space(routing,6);
+        routing.addView(text("Có thể gán từng vai trò cho server HTTPS/model riêng. Endpoint để trống sẽ dùng backend mặc định ở trên. Các token riêng được mã hóa bằng Android Keystore.",11,MUTED,false));space(routing,9);
+        Map<AgentRole,EditText[]> routeFields=new EnumMap<>(AgentRole.class);
+        for(AgentRole role:AgentRole.values()){
+            routing.addView(text(role.getTitle().toUpperCase(Locale.ROOT),12,ACCENT,true));space(routing,5);
+            EditText roleEndpoint=edit("Endpoint HTTPS riêng (để trống = backend mặc định)",2);
+            roleEndpoint.setText(prefs.getString("agent_endpoint_"+role.name(),""));
+            routing.addView(roleEndpoint);space(routing,5);
+            EditText roleModel=edit("Model alias (để trống = model mặc định)",1);
+            roleModel.setText(prefs.getString("agent_model_"+role.name(),""));
+            routing.addView(roleModel);space(routing,5);
+            EditText roleToken=edit("Bearer token riêng (để trống = giữ token đã lưu)",1);
+            roleToken.setSingleLine(true);
+            roleToken.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            routing.addView(roleToken);space(routing,5);
+            Button clearRoleToken=button("Xóa token riêng của vai trò này",false);
+            clearRoleToken.setOnClickListener(v->{
+                try{SecureTokenStore.clear(this,agentTokenId(role));roleToken.setText("");toast("Đã xóa token "+role.getTitle());}
+                catch(Exception error){toast("Không xóa được token: "+error.getMessage());}
+            });
+            routing.addView(clearRoleToken);space(routing,10);
+            routeFields.put(role,new EditText[]{roleEndpoint,roleModel,roleToken});
+        }
+        Button saveRouting=button("Lưu định tuyến Agent",true);
+        saveRouting.setOnClickListener(v->{
+            android.content.SharedPreferences.Editor editor=prefs.edit();
+            for(Map.Entry<AgentRole,EditText[]> entry:routeFields.entrySet()){
+                AgentRole role=entry.getKey();
+                EditText[] fields=entry.getValue();
+                String roleEndpoint=fields[0].getText().toString().trim();
+                if(!roleEndpoint.isEmpty()&&!roleEndpoint.startsWith("https://")){
+                    toast("Endpoint của "+role.getTitle()+" phải dùng HTTPS");return;
+                }
+            }
+            try{
+                for(Map.Entry<AgentRole,EditText[]> entry:routeFields.entrySet()){
+                    AgentRole role=entry.getKey();
+                    EditText[] fields=entry.getValue();
+                    String roleEndpoint=fields[0].getText().toString().trim();
+                    String roleModel=fields[1].getText().toString().trim();
+                    String roleToken=fields[2].getText().toString().trim();
+                    editor.putString("agent_endpoint_"+role.name(),roleEndpoint);
+                    editor.putString("agent_model_"+role.name(),roleModel);
+                    if(!roleToken.isEmpty())SecureTokenStore.save(this,agentTokenId(role),roleToken);
+                }
+                editor.apply();toast("Đã lưu định tuyến cho các Agent");
+            }catch(Exception error){toast("Không lưu được định tuyến: "+error.getMessage());}
+        });
+        routing.addView(saveRouting);
+        content.addView(routing);space(content,12);
         content.addView(text("Khi dùng server, câu hỏi và ngữ cảnh sẽ được gửi tới endpoint bạn nhập. Chỉ cấu hình máy chủ bạn sở hữu hoặc tin cậy. Để trống endpoint để dùng GGUF offline.",11,MUTED,false));
     }
     void pickModel(){
