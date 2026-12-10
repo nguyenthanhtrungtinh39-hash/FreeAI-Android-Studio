@@ -90,7 +90,9 @@ def main():
         "summary": summarize(results),
         "results": results,
     }
-    Path(args.output).write_text(
+    output_path = Path(args.output)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(
         json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
