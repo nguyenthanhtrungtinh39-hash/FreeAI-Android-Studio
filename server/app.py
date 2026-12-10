@@ -195,8 +195,9 @@ class TransformersRuntime:
             }
             if self._tokenizer.eos_token_id is not None:
                 options["eos_token_id"] = self._tokenizer.eos_token_id
+                pad_id = self._tokenizer.pad_token_id
                 options["pad_token_id"] = (
-                    self._tokenizer.pad_token_id or self._tokenizer.eos_token_id
+                    self._tokenizer.eos_token_id if pad_id is None else pad_id
                 )
             if temperature > 0:
                 options["temperature"] = temperature
