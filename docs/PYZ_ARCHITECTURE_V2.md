@@ -56,9 +56,10 @@ PYZ Intelligence Core
 - `POST /v1/chat/completions`: OpenAI-compatible request/response shape for chat. Initial Android adapter currently uses non-streaming `choices[0].message.content`.
 - `GET /health`: readiness only; must not expose secrets, filesystem paths, or model internals.
 - `GET /v1/models`: only models explicitly enabled by the deployment.
-- Future: `POST /v1/responses` for tool/event streaming; `POST /v1/embeddings`; file upload and job APIs.
+- Authenticated `GET /v1/tools` and `POST /v1/tools/{tool_name}` expose the first explicit allow-listed tools (bounded calculator and unit converter). This is a separate tool API; the chat model does not yet select or invoke tools automatically.
+- Future: `POST /v1/responses` for model-driven tool/event streaming; `POST /v1/embeddings`; file upload and job APIs.
 
-The Android app supports a configured HTTPS Chat Completions endpoint and bearer-token authentication; the token is encrypted at rest with Android Keystore. The initial FastAPI gateway prototype validates bearer tokens, enforces a model alias allow-list, limits message sizes and output tokens, applies a process-local sliding-window request limit, and bounds active inference admission. The limiter is global to the configured token and does not coordinate multiple server workers. The gateway still does not support streaming, tool-call payloads, vision payloads, or embeddings. It is not hardened for public production; deploy only behind trusted HTTPS and restricted network access.
+The Android app supports a configured HTTPS Chat Completions endpoint and bearer-token authentication; the token is encrypted at rest with Android Keystore. The initial FastAPI gateway prototype validates bearer tokens, enforces a model alias allow-list, limits message sizes and output tokens, applies a process-local sliding-window request limit, and bounds active inference admission. The limiter is global to the configured token and does not coordinate multiple server workers. The gateway still does not support streaming, model-generated tool-call payloads, vision payloads, or embeddings. The explicit tool endpoints do not imply autonomous tool use by the model. It is not hardened for public production; deploy only behind trusted HTTPS and restricted network access.
 
 ## Agent execution contract
 
