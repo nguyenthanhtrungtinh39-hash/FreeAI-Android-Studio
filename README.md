@@ -38,7 +38,7 @@ Chi tiết và các cổng phát hành nằm trong:
 - compileSdk 35, targetSdk 35, minSdk 24.
 - Runtime local tùy chọn: `dev.ffmpegkit-maintained:llama-android:0.1.1`, suy luận GGUF trên CPU/NEON.
 - Runtime server tùy chọn: provider HTTPS tương thích `/v1/chat/completions`, phản hồi không streaming. Gateway có test API và test giả lập chính sách nạp runtime CPU/CUDA; chưa thay thế smoke test với model thật.
-- Cấu hình bridge hiện tại: context 1024, 2 luồng CPU, GPU layers 0, tối đa 96 token đầu ra.
+- Cấu hình bridge hiện tại: context 1024, 2 luồng CPU, GPU layers 0; chat thường tối đa 96 token, luồng sửa tệp được cấp tối đa 384 token và giới hạn context nhỏ.
 - Không có GPU acceleration trong cấu hình local hiện tại. Chế độ server chỉ hoạt động khi người dùng tự triển khai endpoint tương thích.
 - Người dùng tự chọn model GGUF; model không được đóng gói trong APK.
 - Không cần API key nhà cung cấp AI và prompt không được chuyển tới API AI bên ngoài trong luồng local hiện tại.
