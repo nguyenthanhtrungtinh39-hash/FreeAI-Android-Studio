@@ -446,7 +446,13 @@ public class MainActivity extends Activity {
         String remoteEndpoint=prefs.getString("remote_endpoint","").trim();
         boolean useRemote=!remoteEndpoint.isEmpty();
         if(!useRemote&&!LocalLlmBridge.isLoaded()){toast("Hãy nạp model local hoặc cấu hình PYZ server trước");return;}
-        if(source.length()>24000){toast("Tệp quá dài cho một lần sửa. Hãy chọn tệp nhỏ hơn.");return;}
+        int sourceLimit=useRemote?4000:24000;
+        if(source.length()>sourceLimit){
+            toast(useRemote
+                ?"Tệp quá dài cho lượt sửa qua server (giới hạn 4.000 ký tự). Hãy chọn tệp nhỏ hơn hoặc dùng model local."
+                :"Tệp quá dài cho một lần sửa. Hãy chọn tệp nhỏ hơn.");
+            return;
+        }
         EditText request=edit("Mô tả thay đổi muốn AI thực hiện",4);
         new AlertDialog.Builder(this).setTitle("Yêu cầu AI sửa: "+path).setMessage("AI sẽ tạo bản đề xuất. Tệp gốc không bị thay đổi cho đến khi bạn xác nhận lưu.")
             .setView(request).setNegativeButton("Hủy",null)
