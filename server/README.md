@@ -5,7 +5,7 @@ This directory contains a minimal authenticated Transformers/PyTorch inference g
 ## Runtime
 
 - `POST /v1/chat/completions` for non-streaming chat completion without automatic tool selection.
-- Authenticated `POST /v1/agent/completions` for a bounded server-side model/tool loop (maximum three tool calls per request). The model must emit a strict JSON action; only registered tools execute.
+- Authenticated `POST /v1/agent/completions` for a bounded server-side model/tool loop (maximum three tool calls per request). Plain-text model responses are returned as final answers; tool requests must use the strict JSON action schema, and only registered tools execute.
 - Authenticated `GET /v1/models` returns the configured model alias.
 - `GET /health` exposes only a minimal readiness state.
 - Transformers + PyTorch loads the model configured by `MODEL_ID`.
