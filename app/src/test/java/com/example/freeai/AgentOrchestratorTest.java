@@ -73,6 +73,76 @@ public class AgentOrchestratorTest {
         assertFalse(reviewInput.contains("result-2"));
     }
 
+    private static class ParallelProvider implements ModelProvider {
+        final java.util.concurrent.CountDownLatch branchesStarted =
+            new java.util.concurrent.CountDownLatch(2);
+        final java.util.concurrent.atomic.AtomicInteger active =
+            new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger maxActive =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+        @Override public String getId() { return "parallel-test"; }
+        @Override public String getDisplayName() { return "Parallel test provider"; }
+        @Override public boolean isReady() { return true; }
+        @Override public boolean supportsParallelRequests() { return true; }
+
+        @Override public String generate(String systemPrompt, List<ChatTurn> turns,
+                                         CancellationToken cancellation) throws Exception {
+            int current = active.incrementAndGet();
+            maxActive.accumulateAndGet(current, Math::max);
+            try {
+                String input = turns.get(0).getContent();
+                if (systemPrompt.contains("PROJECT MANAGER")) return "plan-output";
+                if (systemPrompt.contains("ANDROID UI/UX DESIGNER")) {
+                    branchesStarted.countDown();
+                    if (!branchesStarted.await(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("UI branch did not overlap Android branch");
+                    }
+                    return "ui-output";
+                }
+                if (systemPrompt.contains("SENIOR ANDROID ENGINEER")) {
+                    branchesStarted.countDown();
+                    if (!branchesStarted.await(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Android branch did not overlap UI branch");
+                    }
+                    return "android-output";
+                }
+                if (systemPrompt.contains("INDEPENDENT CODE REVIEWER")) {
+                    if (!input.contains("ui-output") || !input.contains("android-output")) {
+                        throw new IllegalStateException("review started before both dependencies completed");
+                    }
+                    return "review-output";
+                }
+                return "other-output";
+            } finally {
+                active.decrementAndGet();
+            }
+        }
+    }
+
+    @Test public void runsIndependentRemoteBranchesInParallelAndWaitsForBothDependencies()
+            throws Exception {
+        ParallelProvider provider = new ParallelProvider();
+        AgentTaskGraph graph = new AgentTaskGraph(Arrays.asList(
+            new AgentTaskGraph.Task("plan", AgentRole.PLANNER, Collections.<String>emptyList()),
+            new AgentTaskGraph.Task("ui", AgentRole.UI_DESIGNER, Collections.singletonList("plan")),
+            new AgentTaskGraph.Task("android", AgentRole.ANDROID_DEVELOPER, Collections.singletonList("plan")),
+            new AgentTaskGraph.Task("review", AgentRole.REVIEWER, Arrays.asList("ui", "android"))
+        ));
+
+        AgentOrchestrator.RunResult result = new AgentOrchestrator(provider)
+            .run("Build an app", graph, null, null);
+
+        assertTrue("Independent branches should overlap", provider.maxActive.get() >= 2);
+        assertEquals(Arrays.asList("plan", "ui", "android", "review"), Arrays.asList(
+            result.getOutputs().get(0).getTaskId(),
+            result.getOutputs().get(1).getTaskId(),
+            result.getOutputs().get(2).getTaskId(),
+            result.getOutputs().get(3).getTaskId()
+        ));
+        assertEquals("review-output", result.getOutputs().get(3).getContent());
+    }
+
     @Test public void routesSpecialistRolesToSeparateProviders() throws Exception {
         FakeProvider plannerProvider = new FakeProvider();
         FakeProvider reviewerProvider = new FakeProvider();
