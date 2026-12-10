@@ -58,7 +58,7 @@ public class WorkspacePatchApplierTest {
         originals.put("src/A.java", "class A {}");
         originals.put("src/B.java", "class B {}");
         originals.put("src/NewHelper.java", null);
-        String q = "\\\"";
+        String q = String.valueOf((char) 34);
         String json = "{" + q + "changes" + q + ":["
             + "{" + q + "path" + q + ":" + q + "src/A.java" + q + ","
             + q + "replacement" + q + ":" + q + "class A { int a; }" + q + "},"
