@@ -303,3 +303,22 @@ def test_agent_endpoint_rejects_non_string_tool_name_without_crashing():
         )
     assert response.status_code == 200
     assert response.json()["pyz_tool_trace"] == [{"name": "invalid", "ok": False}]
+
+
+def test_agent_endpoint_rejects_extra_fields_in_tool_action():
+    runtime = SequenceRuntime([
+        '{"type":"tool_call","name":"calculator","arguments":{"expression":"1+1"},"command":"unexpected"}',
+    ])
+    with TestClient(create_app(runtime=runtime, token=TOKEN)) as client:
+        response = client.post(
+            "/v1/agent/completions",
+            headers=auth(),
+            json={
+                "model": "pyz",
+                "messages": [{"role": "user", "content": "Try a malformed tool action"}],
+                "max_tool_calls": 1,
+            },
+        )
+    assert response.status_code == 200
+    assert "không có công cụ nào được thực thi" in response.json()["choices"][0]["message"]["content"]
+    assert response.json()["pyz_tool_trace"] == []
