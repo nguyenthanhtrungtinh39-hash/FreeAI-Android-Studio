@@ -15,7 +15,7 @@ This directory contains a minimal authenticated Transformers/PyTorch inference g
 - Inference admission is bounded; the default allows one active generation and returns HTTP 503 with `Retry-After` rather than building an unbounded in-process queue.
 - Streaming is explicitly rejected; the current Android provider expects a complete JSON response.
 - Prompt tokenization is bounded by `PYZ_MAX_INPUT_TOKENS` (default 8192, hard cap 32768); prompts that exceed the model context window are rejected with HTTP 413 rather than silently truncated or sent to generation.
-- GPU loading selects BF16 when supported and FP16 otherwise; CPU fallback uses FP32. Model loading uses low-memory loading where supported, and generation runs in inference mode with KV caching.
+- GPU loading selects BF16 when supported and FP16 otherwise; CPU fallback uses FP32. Model loading uses low-memory loading where supported, and generation runs in inference mode with KV caching. With Accelerate device dispatch, prompt tensors are placed on the input-embedding device rather than assuming the first arbitrary parameter is on the active device.
 
 ## Local setup
 
@@ -45,7 +45,7 @@ cd server
 python -m pytest -q
 ```
 
-GitHub Actions runs syntax checks and gateway tests without downloading model weights. CI success does not prove that a particular model loads or performs well on real hardware.
+GitHub Actions runs syntax checks and gateway tests, including mocked CPU/CUDA loader-policy tests, without downloading model weights. CI success does not prove that a particular model loads or performs well on real hardware.
 
 ## Current limitations
 
