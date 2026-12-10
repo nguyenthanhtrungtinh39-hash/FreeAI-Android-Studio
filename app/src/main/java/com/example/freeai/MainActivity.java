@@ -452,7 +452,7 @@ public class MainActivity extends Activity {
         String remoteEndpoint=prefs.getString("remote_endpoint","").trim();
         boolean useRemote=!remoteEndpoint.isEmpty();
         if(!useRemote&&!LocalLlmBridge.isLoaded()){toast("Hãy nạp model local hoặc cấu hình PYZ server trước");return;}
-        int sourceLimit=useRemote?4000:1200;
+        int sourceLimit=useRemote?3000:1200;
         if(source.length()>sourceLimit){
             toast(useRemote
                 ?"Tệp quá dài cho lượt sửa qua server (giới hạn 4.000 ký tự). Hãy chọn tệp nhỏ hơn hoặc dùng model local."
