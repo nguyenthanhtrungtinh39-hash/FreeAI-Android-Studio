@@ -531,7 +531,9 @@ public class MainActivity extends Activity {
             toast("Hãy nạp model local hoặc cấu hình PYZ server trước");return;
         }
         EditText pathsInput=edit("src/MainActivity.java\nsrc/AgentOrchestrator.java",4);
+        pathsInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         EditText requestInput=edit("Mô tả thay đổi cần thực hiện trên các tệp đã chọn",4);
+        requestInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         LinearLayout form=col();
         form.addView(text("ĐƯỜNG DẪN TỆP · MỖI DÒNG MỘT TỆP",11,MUTED,true));
         form.addView(pathsInput);space(form,8);
@@ -615,6 +617,7 @@ public class MainActivity extends Activity {
         for(WorkspacePatchApplier.Change change:changes){
             previewColumn.addView(text("▤  "+change.path,13,ACCENT,true));space(previewColumn,5);
             EditText editor=edit("Nội dung mới",7);
+            editor.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
             editor.setText(change.replacementContent);
             editor.setMinLines(6);
             editor.setGravity(Gravity.TOP|Gravity.START);
