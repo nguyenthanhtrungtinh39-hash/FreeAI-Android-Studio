@@ -10,6 +10,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.view.Gravity;
 import android.text.InputType;
+import android.text.TextWatcher;
+import android.text.Editable;
 import android.view.View;
 import android.widget.*;
 import java.io.*;
@@ -28,7 +30,7 @@ public class MainActivity extends Activity {
     private EditText composer;
     private TextView status;
     private final ExecutorService aiExecutor=Executors.newSingleThreadExecutor();
-    private String activeTab="Chat", mode="Code", attachedName="", attachedContent="";
+    private String activeTab="Chat", mode="Code", attachedName="", attachedContent="", composerDraft="";
 
     int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     GradientDrawable shape(int color,int radius,int stroke){
@@ -182,6 +184,14 @@ public class MainActivity extends Activity {
         compose.setPadding(dp(12),dp(9),dp(10),dp(9));
         compose.setBackground(shape(Color.rgb(27,33,43),25,Color.rgb(66,77,93)));
         composer=edit("Nhắn tin cho PyzAgent",3);
+        composer.setText(composerDraft);
+        composer.addTextChangedListener(new TextWatcher(){
+            @Override public void beforeTextChanged(CharSequence s,int start,int count,int after){}
+            @Override public void onTextChanged(CharSequence s,int start,int before,int count){
+                composerDraft=s==null?"":s.toString();
+            }
+            @Override public void afterTextChanged(Editable editable){}
+        });
         composer.setBackgroundColor(Color.TRANSPARENT);
         composer.setPadding(dp(5),dp(5),dp(5),dp(5));
         compose.addView(composer,lp(-1,-2));
@@ -724,6 +734,8 @@ public class MainActivity extends Activity {
         history+=(history.isEmpty()?"":"\n\n")+"YOU  ·  "+message;
         if(history.length()>10000)history=history.substring(history.length()-10000);
         prefs.edit().putString("chat_history",history).putString("last_user_request",message).apply();
+        composerDraft="";
+        composer.setText("");
         composer.setEnabled(false);
         toast(endpoint.isEmpty()?"PyzAgent đang chạy trên điện thoại…":"PyzAgent đang kết nối máy chủ riêng…");
         final String prompt=buildPrompt(message,priorHistory);
