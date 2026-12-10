@@ -14,7 +14,7 @@ This folder contains a reproducible, API-key-optional supervised fine-tuning (SF
 
 The starter SFT dataset is intentionally small and experimental. It covers programming, debugging, Android/Gradle, algorithms, math, logic, technical explanation, and problem decomposition. It is not sufficient to establish broad model capability or parity with commercial assistants. Add only data with documented provenance and compatible licenses; exclude secrets, personal data, copyrighted dumps, and unverified answers.
 
-The held-out benchmark currently contains 15 authored tasks across algorithms, debugging, Android, Kotlin, backend, security engineering, concurrency, testing, reliability, multi-agent synthesis, and retrieval. It is a smoke-test/evaluation starter, not a statistically representative benchmark. Its rubric is human-scored; generated answers do not receive an automatic capability score.
+The held-out benchmark currently contains 30 authored tasks across algorithms, debugging, Android, Kotlin, backend, security engineering, concurrency, testing, reliability, multi-agent synthesis, and retrieval. It is a smoke-test/evaluation starter, not a statistically representative benchmark. Its rubric is human-scored; generated answers do not receive an automatic capability score.
 
 ## Setup
 
