@@ -57,10 +57,12 @@ public class WorkspacePatchApplierTest {
         java.util.LinkedHashMap<String, String> originals = new java.util.LinkedHashMap<>();
         originals.put("src/A.java", "class A {}");
         originals.put("src/B.java", "class B {}");
-        String json = "{\"changes\":["
-            + "{\"path\":\"src/A.java\",\"replacement\":\"class A { int a; }\"},"
-            + "{\"path\":\"src/B.java\",\"replacement\":\"class B { int b; }\"}"
-            + "]}";
+        org.json.JSONArray jsonChanges = new org.json.JSONArray();
+        jsonChanges.put(new org.json.JSONObject()
+            .put("path", "src/A.java").put("replacement", "class A { int a; }"));
+        jsonChanges.put(new org.json.JSONObject()
+            .put("path", "src/B.java").put("replacement", "class B { int b; }"));
+        String json = new org.json.JSONObject().put("changes", jsonChanges).toString();
         java.util.List<WorkspacePatchApplier.Change> changes =
             WorkspacePatchParser.parse(json, originals);
 
