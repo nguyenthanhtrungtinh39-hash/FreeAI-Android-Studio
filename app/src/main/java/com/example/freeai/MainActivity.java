@@ -339,7 +339,7 @@ public class MainActivity extends Activity {
 
     void runAgentPipeline(){
         if(agentRunActive){toast("Agent Pipeline đang chạy");return;}
-        String defaultEndpoint=prefs.getString("remote_endpoint","");
+        String defaultEndpoint=prefs.getString("remote_endpoint","").trim();
         String defaultModel=prefs.getString("remote_model","pyz");
         final ModelProvider provider;
         final Map<AgentRole,ModelProvider> roleOverrides=new EnumMap<>(AgentRole.class);
