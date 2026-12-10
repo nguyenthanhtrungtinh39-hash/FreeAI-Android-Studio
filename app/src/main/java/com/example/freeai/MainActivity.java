@@ -20,6 +20,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import android.database.Cursor;
 import android.provider.OpenableColumns;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private final int BG=Color.rgb(8,11,17), PANEL=Color.argb(218,25,32,44), PANEL2=Color.argb(225,35,45,59);
@@ -386,6 +388,10 @@ public class MainActivity extends Activity {
         saveName.setOnClickListener(v->{prefs.edit().putString("project",name.getText().toString().trim()).apply();toast("Đã lưu tên dự án");});
         project.addView(saveName);space(project,8);
         Button importZip=button("＋ Nhập project ZIP",true);importZip.setOnClickListener(v->pickProjectZip());project.addView(importZip);
+        space(project,6);
+        Button multiEdit=button("AI đề xuất sửa nhiều tệp",false);
+        multiEdit.setOnClickListener(v->showAiMultiFileEditDialog());
+        project.addView(multiEdit);
         content.addView(project);space(content,12);
         LinearLayout files=panel();files.addView(text("TỆP TRONG WORKSPACE",15,FG,true));space(files,7);
         try{
