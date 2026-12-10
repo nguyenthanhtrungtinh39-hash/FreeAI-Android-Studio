@@ -117,6 +117,8 @@ public class WorkspacePatchApplierTest {
     public void rejectsSensitiveAndUnsafePaths() throws Exception {
         assertRejected(".env", "secret");
         assertRejected("config/credentials.json", "secret");
+        assertRejected(".ssh/id_ed25519", "private key");
+        assertRejected("config/service_account.json", "private key");
         assertRejected("../outside.txt", "old");
         assertRejected(".pyzagent-backups/manual.bak", "old");
         assertRejected(".pyzagent/state.json", "old");
