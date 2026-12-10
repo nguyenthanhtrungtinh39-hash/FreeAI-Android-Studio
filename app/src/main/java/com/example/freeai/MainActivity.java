@@ -643,8 +643,8 @@ public class MainActivity extends Activity {
         String endpoint=prefs.getString("remote_endpoint","");
         ModelProvider provider;
         try{
-            provider=ModelProviderFactory.create(endpoint,prefs.getString("remote_model","pyz"),
-                SecureTokenStore.read(this));
+            String token=endpoint.isEmpty()?"":SecureTokenStore.read(this);
+            provider=ModelProviderFactory.create(endpoint,prefs.getString("remote_model","pyz"),token);
         }catch(Exception error){toast("Không đọc được token máy chủ: "+error.getMessage());return;}
         if(endpoint.isEmpty()){
             String path=prefs.getString("local_model_path","");
