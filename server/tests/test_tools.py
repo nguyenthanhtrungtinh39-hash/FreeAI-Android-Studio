@@ -78,6 +78,8 @@ def test_execute_tool_requires_exact_allowlisted_arguments():
     with pytest.raises(ToolInputError):
         execute_tool("shell", {"command": "whoami"})
     with pytest.raises(ToolInputError):
+        execute_tool(["calculator"], {"expression": "1+1"})
+    with pytest.raises(ToolInputError):
         execute_tool("calculator", {"expression": "1+1", "extra": True})
     with pytest.raises(ToolInputError):
         execute_tool("unit_converter", {"value": 1})
