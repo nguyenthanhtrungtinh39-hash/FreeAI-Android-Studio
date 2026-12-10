@@ -181,6 +181,7 @@ public class WorkspacePatchApplierTest {
                 failing,
                 Arrays.asList(
                     new WorkspacePatchApplier.Change("a.txt", "old-a", "new-a"),
+                    new WorkspacePatchApplier.Change("c.txt", null, "new-c"),
                     new WorkspacePatchApplier.Change("b.txt", "old-b", "new-b")
                 ),
                 true
@@ -190,6 +191,7 @@ public class WorkspacePatchApplierTest {
             assertTrue(expected.getMessage().contains("rolled back"));
             assertEquals("old-a", workspace.readText("a.txt"));
             assertEquals("old-b", workspace.readText("b.txt"));
+            assertFalse(workspace.exists("c.txt"));
         }
     }
 
