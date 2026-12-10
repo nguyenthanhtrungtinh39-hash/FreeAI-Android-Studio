@@ -28,7 +28,7 @@ Chi tiết và các cổng phát hành nằm trong:
 - **Chat:** hội thoại với model GGUF được nạp trên thiết bị; có chế độ Ask / Code / Plan và lưu lịch sử. Tệp đính kèm văn bản/mã nguồn được đọc có giới hạn 48 KB; định dạng nhị phân và tên tệp có dấu hiệu chứa bí mật không được đưa vào prompt.
 - **Agents:** Planner, UI Designer, Developer, Reviewer, Bug Fixer và Build Agent. Pipeline cũ vẫn chạy tuần tự; lõi mới hỗ trợ task graph có dependency, kiểm tra chu trình và chỉ truyền kết quả của task phụ thuộc. Lõi có router và giao diện Models cho phép ánh xạ từng vai trò sang provider/model deployment riêng; các pipeline vẫn chạy tuần tự.
 - **Files:** nhập ZIP dự án, đọc tệp văn bản, xem trước đề xuất thay thế một tệp và xác nhận trước khi lưu; có sao lưu.
-- **Models:** có thể chọn GGUF local hoặc endpoint HTTPS tự quản lý tương thích OpenAI Chat Completions. Client hỗ trợ bearer token và lưu token mã hóa bằng Android Keystore. Repository có gateway Transformers/PyTorch prototype, nhưng chưa có server PYZ được triển khai sẵn.
+- **Models:** có thể chọn GGUF local hoặc endpoint HTTPS tự quản lý tương thích OpenAI Chat Completions. Client hỗ trợ bearer token và lưu token mã hóa bằng Android Keystore. Với server PYZ thử nghiệm, người dùng có thể cấu hình endpoint `/v1/agent/completions` thay cho `/v1/chat/completions` để bật vòng lặp công cụ có giới hạn; giao diện hiện chỉ hiển thị câu trả lời cuối, chưa hiển thị trace công cụ. Repository có gateway Transformers/PyTorch prototype, nhưng chưa có server PYZ được triển khai sẵn.
 - **Evolution Lab:** phân tích workspace và tạo báo cáo đề xuất. Hiện chưa tự sửa nhiều tệp, tự chạy Gradle, tự phát hành hay tự nâng cấp ứng dụng.
 
 ## Runtime hiện tại
