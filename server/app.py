@@ -329,7 +329,10 @@ def create_app(
                 "Do not emit more than one tool request per response."
             )
             messages = [message.model_dump() for message in request.messages]
-            messages.insert(0, {"role": "system", "content": protocol})
+            system_index = 0
+            while system_index < len(messages) and messages[system_index]["role"] == "system":
+                system_index += 1
+            messages.insert(system_index, {"role": "system", "content": protocol})
             answer = ""
             calls = 0
             for _ in range(request.max_tool_calls + 1):
