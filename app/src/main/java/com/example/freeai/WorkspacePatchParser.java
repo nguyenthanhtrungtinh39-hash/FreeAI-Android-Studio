@@ -12,6 +12,7 @@ import java.util.Set;
 public final class WorkspacePatchParser {
     private static final int MAX_JSON_CHARS = 10 * 1024 * 1024;
     private static final int MAX_JSON_DEPTH = 12;
+    private static final int MAX_JSON_STRING_CHARS = 2 * 1024 * 1024;
 
     private WorkspacePatchParser() { }
 
@@ -161,7 +162,12 @@ public final class WorkspacePatchParser {
             StringBuilder value = new StringBuilder();
             while (index < source.length()) {
                 char c = source.charAt(index++);
-                if (c == '"') return value.toString();
+                if (c == '"') {
+                    if (value.length() > MAX_JSON_STRING_CHARS) {
+                        return fail("JSON string exceeds 2 MiB");
+                    }
+                    return value.toString();
+                }
                 if (c < 0x20) return fail("Unescaped control character in JSON string");
                 if (c != '\\') {
                     value.append(c);
