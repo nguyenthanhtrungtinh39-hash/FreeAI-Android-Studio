@@ -82,6 +82,23 @@ python training/score_benchmark.py --baseline runs/base/benchmark-results-scored
 
 The comparison requires exactly the same task IDs and rubric wording. Its delta is a human rubric score difference, not a general intelligence or Claude/GPT parity score. Record model and adapter revisions, dataset hashes, hardware, package versions, evaluator protocol, and settings. Do not publish a score until the full evaluation procedure and results are reproducible.
 
+## Evaluate agent tool selection
+
+This is a separate live smoke test for the experimental `/v1/agent/completions` loop. It measures whether the configured model selects the registered calculator/unit-converter tools when appropriate, avoids tools for simple chat, executes selected tools successfully, and includes expected answer fragments. It is only an 8-case starter set, not a reasoning benchmark or proof of model quality.
+
+Start the PYZ server with a real `MODEL_ID` and bearer token, then from the repository root:
+
+```bash
+python training/validate_agent_benchmark.py --benchmark training/agent_benchmark.jsonl
+export PYZ_BEARER_TOKEN="your-server-token"
+export PYZ_AGENT_ENDPOINT="http://127.0.0.1:8000/v1/agent/completions"
+python training/run_agent_benchmark.py \
+  --benchmark training/agent_benchmark.jsonl \
+  --output runs/agent-benchmark-results.json
+```
+
+The runner uses only the server bearer token; it does not require a paid model API key. It records tool-choice accuracy, execution accuracy, answer-match rate, and per-case traces. It returns a non-zero exit code if any case fails. CI validates the dataset and scorer but does not call a live model; real results must be run and reviewed against the actual model/runtime being evaluated.
+
 ## Promotion gates
 
 1. Validate dataset syntax and review provenance/licensing.
