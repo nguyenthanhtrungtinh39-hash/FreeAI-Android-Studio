@@ -528,16 +528,25 @@ public class MainActivity extends Activity {
                         ?SecureTokenStore.read(this,agentTokenId(role)):enteredToken;
                     ModelProvider testProvider=ModelProviderFactory.create(testEndpoint,testModel,testToken);
                     testRole.setEnabled(false);
+                    testRole.setText("Đang kiểm tra...");
                     aiExecutor.execute(()->{
                         try{
                             String answer=testProvider.generate(
                                 "You are a PYZ endpoint connectivity check. Reply with exactly: PYZ ROLE OK.",
                                 Collections.<ChatTurn>emptyList(),null);
                             String preview=answer.length()>70?answer.substring(0,70):answer;
-                            runOnUiThread(()->{testRole.setEnabled(true);toast(role.getTitle()+" kết nối OK: "+preview);});
+                            runOnUiThread(()->{
+                                testRole.setEnabled(true);
+                                testRole.setText("Kiểm tra server của "+role.getTitle());
+                                toast(role.getTitle()+" kết nối OK: "+preview);
+                            });
                         }catch(Throwable error){
                             String message=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();
-                            runOnUiThread(()->{testRole.setEnabled(true);toast(role.getTitle()+" lỗi: "+message);});
+                            runOnUiThread(()->{
+                                testRole.setEnabled(true);
+                                testRole.setText("Kiểm tra server của "+role.getTitle());
+                                toast(role.getTitle()+" lỗi: "+message);
+                            });
                         }
                     });
                 }catch(Exception error){toast("Không kiểm tra được token: "+error.getMessage());}
