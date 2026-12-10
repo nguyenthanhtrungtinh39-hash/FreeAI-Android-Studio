@@ -86,9 +86,8 @@ public final class WorkspacePatchApplier {
             if (change == null || change.path == null || change.replacementContent == null) {
                 throw new IllegalArgumentException("Patch contains an incomplete file change");
             }
-            String path = change.path.replace('\\', '/');
+            String path = validatePath(change.path);
             if (!seen.add(path)) throw new IllegalArgumentException("Duplicate path in patch: " + path);
-            rejectSensitivePath(path);
 
             int replacementBytes = utf8Length(change.replacementContent);
             if (replacementBytes > MAX_FILE_BYTES) {
@@ -158,6 +157,23 @@ public final class WorkspacePatchApplier {
         List<String> paths = new ArrayList<>();
         for (PreparedChange change : prepared) paths.add(change.path);
         return new Result(paths, backupDirectory);
+    }
+
+    public static String validatePath(String path) {
+        if (path == null) throw new IllegalArgumentException("File path is required");
+        String normalized = path.replace('\\', '/').trim();
+        if (normalized.isEmpty() || normalized.length() > 512 || normalized.indexOf(0) >= 0
+            || normalized.startsWith("/") || normalized.matches("^[A-Za-z]:.*")) {
+            throw new SecurityException("Invalid workspace path");
+        }
+        String[] parts = normalized.split("/", -1);
+        for (String part : parts) {
+            if (part.isEmpty() || part.equals(".") || part.equals("..")) {
+                throw new SecurityException("Invalid workspace path segment");
+            }
+        }
+        rejectSensitivePath(normalized);
+        return normalized;
     }
 
     private static int utf8Length(String value) {
