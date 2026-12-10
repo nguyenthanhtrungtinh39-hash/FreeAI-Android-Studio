@@ -14,6 +14,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.TimeoutException;
 
 /**
@@ -139,6 +140,8 @@ public final class AgentOrchestrator {
             Math.min(MAX_PARALLEL_TASKS, tasks.size())
         );
         Map<String, AgentOutput> outputsByTaskId = new ConcurrentHashMap<>();
+        AtomicBoolean abort = new AtomicBoolean(false);
+        Cancellation combinedCancellation = () -> abort.get() || isCancelled(cancellation);
         Map<String, CompletableFuture<AgentOutput>> futuresByTaskId = new LinkedHashMap<>();
         List<CompletableFuture<AgentOutput>> allFutures = new ArrayList<>();
         try {
@@ -162,7 +165,7 @@ public final class AgentOrchestrator {
                             return executeTask(
                                 projectBrief, task, taskIndex, tasks.size(),
                                 providersByTaskId.get(task.getId()), outputsByTaskId,
-                                cancellation, listener
+                                combinedCancellation, listener
                             );
                         } catch (Exception error) {
                             throw new CompletionException(error);
@@ -177,6 +180,7 @@ public final class AgentOrchestrator {
             );
             while (!all.isDone()) {
                 if (isCancelled(cancellation)) {
+                    abort.set(true);
                     cancelAll(allFutures);
                     throw new InterruptedException("Agent run cancelled");
                 }
@@ -201,6 +205,7 @@ public final class AgentOrchestrator {
             if (listener != null) listener.onPipelineCompleted(result);
             return result;
         } catch (ExecutionException | CompletionException error) {
+            abort.set(true);
             cancelAll(allFutures);
             Throwable cause = error.getCause() == null ? error : error.getCause();
             while (cause instanceof CompletionException && cause.getCause() != null) {
@@ -210,9 +215,11 @@ public final class AgentOrchestrator {
             if (cause instanceof Exception) throw (Exception) cause;
             throw new IllegalStateException("Agent task failed", cause);
         } catch (CancellationException error) {
+            abort.set(true);
             cancelAll(allFutures);
             throw new InterruptedException("Agent run cancelled");
         } catch (InterruptedException error) {
+            abort.set(true);
             cancelAll(allFutures);
             Thread.currentThread().interrupt();
             throw error;
