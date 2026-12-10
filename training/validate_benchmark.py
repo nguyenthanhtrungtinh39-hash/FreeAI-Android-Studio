@@ -23,10 +23,14 @@ def validate_rows(rows):
         rubric = row.get("rubric")
         if not isinstance(task_id, str) or not task_id.strip():
             errors.append(f"{prefix}: id must be a non-empty string")
-        elif task_id in seen_ids:
-            errors.append(f"{prefix}: duplicate id {task_id!r}")
         else:
-            seen_ids.add(task_id)
+            task_id = task_id.strip()
+            if not task_id:
+                errors.append(f"{prefix}: id must be a non-empty string")
+            elif task_id in seen_ids:
+                errors.append(f"{prefix}: duplicate id {task_id!r}")
+            else:
+                seen_ids.add(task_id)
         if not isinstance(prompt, str) or len(prompt.strip()) < 12:
             errors.append(f"{prefix}: prompt must contain at least 12 non-whitespace characters")
         elif prompt.strip() in seen_prompts:
