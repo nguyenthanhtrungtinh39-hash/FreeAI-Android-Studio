@@ -392,6 +392,8 @@ def create_app(
                     tool_result = {"ok": True, "result": result}
                 except ToolInputError as exc:
                     tool_result = {"ok": False, "error": str(exc)}
+                except Exception:
+                    tool_result = {"ok": False, "error": "Tool execution failed"}
                 registered_name = next(
                     (item["name"] for item in TOOL_CATALOG if item["name"] == name),
                     "unknown",
