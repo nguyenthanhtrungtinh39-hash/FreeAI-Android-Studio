@@ -3,6 +3,7 @@
 import argparse
 import json
 import hashlib
+import platform
 from pathlib import Path
 
 import torch
@@ -13,6 +14,7 @@ from transformers import (
     DataCollatorForSeq2Seq,
     Trainer,
     TrainingArguments,
+    set_seed,
 )
 from peft import LoraConfig, TaskType, get_peft_model
 from validate_dataset import validate_datasets
@@ -54,6 +56,8 @@ def encode_record(record, tokenizer, max_length):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="Hugging Face model ID or local model directory")
+    parser.add_argument("--revision", help="Optional immutable base-model revision/commit")
+    parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--train", type=Path, required=True)
     parser.add_argument("--validation", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
@@ -87,8 +91,14 @@ def main():
     train_rows, validation_rows, data_errors = validate_datasets(args.train, args.validation)
     if data_errors:
         parser.error("dataset validation failed: " + "; ".join(data_errors))
-    tokenizer = AutoTokenizer.from_pretrained(args.model, use_fast=True)
+    set_seed(args.seed)
+    model_options = {"revision": args.revision} if args.revision else {}
+    tokenizer = AutoTokenizer.from_pretrained(
+        args.model, use_fast=True, **model_options
+    )
     if tokenizer.pad_token is None:
+        if tokenizer.eos_token is None:
+            raise RuntimeError("Tokenizer has neither pad_token nor eos_token")
         tokenizer.pad_token = tokenizer.eos_token
     if tokenizer.chat_template is None:
         raise RuntimeError("Selected tokenizer has no chat_template; choose an instruct/chat model.")
@@ -107,6 +117,7 @@ def main():
         args.model,
         torch_dtype=dtype,
         device_map="auto" if torch.cuda.is_available() else None,
+        **model_options,
     )
     model.config.use_cache = False
     model.gradient_checkpointing_enable()
@@ -128,6 +139,8 @@ def main():
         output_dir=str(args.output / "checkpoints"),
         num_train_epochs=args.epochs,
         learning_rate=args.learning_rate,
+        seed=args.seed,
+        data_seed=args.seed,
         per_device_train_batch_size=args.batch_size,
         per_device_eval_batch_size=args.batch_size,
         gradient_accumulation_steps=args.gradient_accumulation,
@@ -161,6 +174,17 @@ def main():
         json.dumps(
             {
                 "base_model": args.model,
+                "base_model_revision": args.revision,
+                "seed": args.seed,
+                "python_version": platform.python_version(),
+                "torch_version": str(torch.__version__),
+                "transformers_version": __import__("transformers").__version__,
+                "datasets_version": __import__("datasets").__version__,
+                "peft_version": __import__("peft").__version__,
+                "device_type": "cuda" if torch.cuda.is_available() else "cpu",
+                "device_name": (
+                    torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
+                ),
                 "train_sha256": hashlib.sha256(args.train.read_bytes()).hexdigest(),
                 "validation_sha256": hashlib.sha256(args.validation.read_bytes()).hexdigest(),
                 "train_records": len(train_rows),
