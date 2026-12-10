@@ -12,6 +12,8 @@ import java.util.UUID;
  * Roles can use separate configured deployments; execution remains sequential.
  */
 public final class AgentOrchestrator {
+    private static final int MAX_AGENT_OUTPUT_CHARS = 6000;
+
     public interface Listener {
         void onAgentStarted(AgentRole role, int index, int total);
         void onAgentCompleted(AgentRole role, String output);
@@ -107,7 +109,12 @@ public final class AgentOrchestrator {
                 if (answer == null || answer.trim().isEmpty()) {
                     throw new IllegalStateException("Provider returned an empty response");
                 }
-                AgentOutput output = new AgentOutput(task.getId(), role, answer.trim());
+                String normalizedAnswer = answer.trim();
+                if (normalizedAnswer.length() > MAX_AGENT_OUTPUT_CHARS) {
+                    normalizedAnswer = normalizedAnswer.substring(0, MAX_AGENT_OUTPUT_CHARS)
+                        + "\\n[Agent output truncated to keep downstream context bounded.]";
+                }
+                AgentOutput output = new AgentOutput(task.getId(), role, normalizedAnswer);
                 outputs.add(output);
                 outputsByTaskId.put(task.getId(), output);
                 if (listener != null) listener.onAgentCompleted(role, output.content);
