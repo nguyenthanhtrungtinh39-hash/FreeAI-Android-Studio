@@ -1,37 +1,65 @@
 #!/usr/bin/env python3
-"""Generate benchmark answers for manual rubric-based evaluation."""
+"""Generate reproducible benchmark answers with latency and runtime metadata."""
 import argparse
+import hashlib
 import json
+import platform
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import torch
 from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
+from validate_benchmark import load_jsonl
+
+
+def sha256_file(path: Path):
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", required=True, help="Same base model used for the adapter")
+    parser.add_argument("--model", required=True, help="Hugging Face model ID or local directory")
     parser.add_argument("--adapter", help="Optional LoRA adapter directory; omit to test base model")
     parser.add_argument("--benchmark", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--max-new-tokens", type=int, default=384)
     parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
+
+    if not 1 <= args.max_new_tokens <= 4096:
+        parser.error("max-new-tokens must be between 1 and 4096")
+    if not 0.0 <= args.temperature <= 2.0:
+        parser.error("temperature must be between 0 and 2")
+
+    rows, benchmark_errors = load_jsonl(args.benchmark)
+    if benchmark_errors:
+        parser.error("benchmark validation failed: " + "; ".join(benchmark_errors))
+
+    torch.manual_seed(args.seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(args.seed)
 
     tokenizer = AutoTokenizer.from_pretrained(args.adapter or args.model, use_fast=True)
     if tokenizer.chat_template is None:
         raise RuntimeError("Tokenizer has no chat_template")
     dtype = torch.float16 if torch.cuda.is_available() else torch.float32
     model = AutoModelForCausalLM.from_pretrained(
-        args.model, torch_dtype=dtype, device_map="auto" if torch.cuda.is_available() else None
+        args.model, torch_dtype=dtype,
+        device_map="auto" if torch.cuda.is_available() else None,
     )
     if args.adapter:
         model = PeftModel.from_pretrained(model, args.adapter)
     model.eval()
 
-    rows = [json.loads(line) for line in args.benchmark.read_text(encoding="utf-8").splitlines() if line.strip()]
     args.output.parent.mkdir(parents=True, exist_ok=True)
+    measurements = []
     with args.output.open("w", encoding="utf-8") as handle:
         for row in rows:
             messages = [{"role": "user", "content": row["prompt"]}]
@@ -41,26 +69,78 @@ def main():
             inputs = tokenizer(prompt, return_tensors="pt")
             device = next(model.parameters()).device
             inputs = {key: value.to(device) for key, value in inputs.items()}
-            generation = {"max_new_tokens": args.max_new_tokens, "do_sample": args.temperature > 0}
+            generation = {
+                "max_new_tokens": args.max_new_tokens,
+                "do_sample": args.temperature > 0,
+            }
             if args.temperature > 0:
                 generation["temperature"] = args.temperature
                 generation["top_p"] = 0.9
+
+            if torch.cuda.is_available():
+                torch.cuda.synchronize()
+            started = time.perf_counter()
             with torch.inference_mode():
                 output = model.generate(**inputs, **generation)
+            if torch.cuda.is_available():
+                torch.cuda.synchronize()
+            elapsed = max(time.perf_counter() - started, 1e-9)
+
             answer_tokens = output[0][inputs["input_ids"].shape[1]:]
             answer = tokenizer.decode(answer_tokens, skip_special_tokens=True).strip()
+            prompt_token_count = int(inputs["input_ids"].shape[1])
+            completion_token_count = int(answer_tokens.shape[0])
+            speed = completion_token_count / elapsed
             result = {
                 "id": row["id"],
                 "category": row.get("category", "uncategorized"),
                 "prompt": row["prompt"],
-                "rubric": row.get("rubric", []),
+                "rubric": row["rubric"],
                 "answer": answer,
-                "automatic_score": None,
-                "evaluation_note": "Manual rubric scoring required; this output is not a verified capability score.",
+                "scores": None,
+                "metrics": {
+                    "prompt_tokens": prompt_token_count,
+                    "completion_tokens": completion_token_count,
+                    "generation_seconds": round(elapsed, 4),
+                    "completion_tokens_per_second": round(speed, 3),
+                },
+                "evaluation_note": "Add a manual 0/1 scores array matching rubric order; timing is measured, quality is not automatically scored.",
             }
             handle.write(json.dumps(result, ensure_ascii=False) + "\n")
-            print(f"Generated: {row['id']}")
+            measurements.append({
+                "id": row["id"],
+                "prompt_tokens": prompt_token_count,
+                "completion_tokens": completion_token_count,
+                "generation_seconds": elapsed,
+                "completion_tokens_per_second": speed,
+            })
+            print(f"Generated: {row['id']} ({speed:.2f} tokens/s)")
+
+    device_name = torch.cuda.get_device_name(0) if torch.cuda.is_available() else platform.processor() or "CPU"
+    metadata = {
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "base_model": args.model,
+        "adapter": args.adapter,
+        "benchmark_path": str(args.benchmark),
+        "benchmark_sha256": sha256_file(args.benchmark),
+        "output_path": str(args.output),
+        "seed": args.seed,
+        "temperature": args.temperature,
+        "max_new_tokens": args.max_new_tokens,
+        "torch_version": str(torch.__version__),
+        "transformers_version": __import__("transformers").__version__,
+        "python_version": platform.python_version(),
+        "platform": platform.platform(),
+        "device": device_name,
+        "device_type": "cuda" if torch.cuda.is_available() else "cpu",
+        "task_count": len(rows),
+        "measurements": measurements,
+        "quality_scoring": "manual rubric scoring; no automatic capability score",
+    }
+    metadata_path = args.output.with_suffix(args.output.suffix + ".metadata.json")
+    metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Results written to: {args.output}")
+    print(f"Run metadata written to: {metadata_path}")
 
 
 if __name__ == "__main__":
