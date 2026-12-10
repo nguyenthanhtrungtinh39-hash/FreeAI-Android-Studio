@@ -24,7 +24,11 @@ public final class WorkspaceFileManager {
     private final File root;
 
     public WorkspaceFileManager(Context context) {
-        root = new File(context.getFilesDir(), "agent-workspace");
+        this(new File(context.getFilesDir(), "agent-workspace"));
+    }
+
+    WorkspaceFileManager(File workspaceRoot) {
+        root = workspaceRoot;
         if (!root.exists() && !root.mkdirs()) {
             throw new IllegalStateException("Cannot create workspace directory");
         }
