@@ -159,6 +159,24 @@ public class AgentOrchestratorTest {
         }
     }
 
+    @Test public void boundsLargeAgentOutputsBeforePassingThemDownstream() throws Exception {
+        FakeProvider provider = new FakeProvider() {
+            @Override public String generate(String systemPrompt, List<ChatTurn> turns,
+                                             CancellationToken cancellation) {
+                char[] chars = new char[9000];
+                java.util.Arrays.fill(chars, 'x');
+                return new String(chars);
+            }
+        };
+        AgentOrchestrator.RunResult result = new AgentOrchestrator(provider).run(
+            "Bound output test",
+            Arrays.asList(AgentRole.PLANNER, AgentRole.REVIEWER), null, null);
+        String first = result.getOutputs().get(0).getContent();
+        assertTrue(first.length() < 6100);
+        assertTrue(first.endsWith("[Agent output truncated to keep downstream context bounded.]"));
+        assertTrue(provider.userInputs.get(1).length() < 7000);
+    }
+
     @Test public void rejectsEmptyBriefAndUnavailableProvider() throws Exception {
         FakeProvider provider = new FakeProvider();
         AgentOrchestrator orchestrator = new AgentOrchestrator(provider);
