@@ -68,6 +68,8 @@ Each run has a run ID, validated task graph, cancellation token, and structured 
 
 ## Coding agent lifecycle
 
+Current Android implementation: import a ZIP workspace, build bounded source context, request a one- or multi-file replacement proposal, validate strict JSON paths, preview every changed file, require an explicit apply action, compare the original file contents again, persist backups, and roll back earlier writes if a later write fails. It does not yet create an immutable VCS snapshot, render a unified diff, or execute Gradle/tests in an isolated worker.
+
 1. Select a repository or import a project snapshot.
 2. Index source files and project metadata; exclude secrets, build outputs, and oversized/binary files.
 3. Produce a plan with files and acceptance tests.
