@@ -159,8 +159,8 @@ public final class WorkspacePatchApplier {
 
     private static void rejectSensitivePath(String path) {
         String lower = path.toLowerCase(Locale.ROOT);
-        if (lower.startsWith(".pyzagent-backups/") || lower.equals(".pyzagent-backups")) {
-            throw new SecurityException("Agent backup paths cannot be patched");
+        if (lower.startsWith(".pyzagent") || lower.contains("/.pyzagent")) {
+            throw new SecurityException("Agent-managed paths cannot be patched");
         }
         String[] blocked = {
             ".env", "secret", "credential", "password", "keystore", "signing",
