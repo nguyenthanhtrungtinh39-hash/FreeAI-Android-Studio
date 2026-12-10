@@ -287,8 +287,9 @@ public class MainActivity extends Activity {
                     ||lower.contains("/build/")||lower.startsWith("build/")
                     ||lower.contains("/.gradle/")||lower.contains("/node_modules/")
                     ||lower.contains("/dist/"))continue;
-                String[] blocked={".env","secret","credential","keystore","signing",
-                    "local.properties","google-services.json",".pem",".p12",".pfx",".jks",".key"};
+                String[] blocked={".env","secret","credential","password","keystore","signing",
+                    "local.properties","gradle.properties","google-services.json",".npmrc",".netrc",
+                    ".pem",".p12",".pfx",".jks",".key"};
                 boolean sensitive=false;
                 for(String marker:blocked)if(lower.contains(marker)){sensitive=true;break;}
                 if(sensitive)continue;
@@ -761,7 +762,8 @@ public class MainActivity extends Activity {
     private String readTextAttachment(Uri uri,String displayName){
         if(displayName==null)return "";
         String lower=displayName.toLowerCase(Locale.ROOT);
-        String[] blocked={".env","credentials","secrets","id_rsa",".pem",".p12",".pfx",".jks",".keystore"};
+        String[] blocked={".env","credentials","secrets","password","id_rsa",".pem",".p12",".pfx",".jks",".keystore",
+            "local.properties","gradle.properties","google-services.json",".npmrc",".netrc"};
         for(String marker:blocked)if(lower.contains(marker))return "";
         String[] allowed={".java",".kt",".kts",".xml",".gradle",".py",".js",".ts",".jsx",".tsx",
             ".json",".md",".txt",".yaml",".yml",".properties",".sh",".html",".css",".sql",
