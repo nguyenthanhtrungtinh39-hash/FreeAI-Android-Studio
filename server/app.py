@@ -345,7 +345,11 @@ def create_app(
             system_index = 0
             while system_index < len(messages) and messages[system_index]["role"] == "system":
                 system_index += 1
-            messages.insert(system_index, {"role": "system", "content": protocol})
+            if system_index:
+                existing_system = messages[system_index - 1]["content"]
+                messages[system_index - 1]["content"] = existing_system + "\\n\\n" + protocol
+            else:
+                messages.insert(0, {"role": "system", "content": protocol})
             answer = ""
             calls = 0
             tool_trace = []
