@@ -63,7 +63,7 @@ export PYZ_MAX_NEW_TOKENS="512"
 uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
-For ordinary Android chat, configure a trusted HTTPS URL ending in `/v1/chat/completions`. To try bounded tool use from the existing Android provider, configure `/v1/agent/completions` instead; both return the same basic `choices[0].message.content` shape. The current app does not display the optional `pyz_tool_trace` metadata. Use model alias `pyz` and the matching bearer token. The gateway is still a prototype: deploy behind trusted TLS, restrict network access, and add monitoring, token rotation/revocation, and host-level resource controls before public use.
+For ordinary Android chat, configure a trusted HTTPS URL ending in `/v1/chat/completions`. To try bounded tool use from the existing Android provider, configure `/v1/agent/completions` instead; both return the same basic `choices[0].message.content` shape. The Android app displays registered tool names and success/failure flags from `pyz_tool_trace`; it does not display raw tool arguments or results. Use model alias `pyz` and the matching bearer token. The gateway is still a prototype: deploy behind trusted TLS, restrict network access, and add monitoring, token rotation/revocation, and host-level resource controls before public use.
 
 Never commit `PYZ_API_TOKEN`, private model credentials, or personal chat data. Prefer a local model directory or a model whose license and access terms you have checked. The model is not bundled in the APK.
 
