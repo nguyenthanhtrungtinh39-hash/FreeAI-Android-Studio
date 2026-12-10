@@ -186,7 +186,16 @@ class TransformersRuntime:
                     "Prompt and requested completion exceed the model context window"
                 )
 
-            device = next(self._model.parameters()).device
+            # With Accelerate device_map="auto", the first arbitrary parameter
+            # may be CPU-offloaded. Inputs must start on the input-embedding
+            # device so dispatch hooks can route activations across devices.
+            embedding_layer = self._model.get_input_embeddings()
+            if embedding_layer is not None:
+                device = embedding_layer.weight.device
+            else:
+                device = next(self._model.parameters()).device
+            if getattr(device, "type", None) == "meta":
+                raise RuntimeError("model input embeddings are not materialized")
             inputs = {key: value.to(device) for key, value in inputs.items()}
             options = {
                 "max_new_tokens": max_tokens,
