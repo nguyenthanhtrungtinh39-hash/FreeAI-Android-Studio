@@ -25,7 +25,7 @@ Chi tiết và các cổng phát hành nằm trong:
 
 ## Trạng thái ứng dụng Android 0.8
 
-- **Chat:** hội thoại với model GGUF được nạp trên thiết bị; có chế độ Ask / Code / Plan và lưu lịch sử.
+- **Chat:** hội thoại với model GGUF được nạp trên thiết bị; có chế độ Ask / Code / Plan và lưu lịch sử. Tệp đính kèm văn bản/mã nguồn được đọc có giới hạn 48 KB; định dạng nhị phân và tên tệp có dấu hiệu chứa bí mật không được đưa vào prompt.
 - **Agents:** Planner, UI Designer, Developer, Reviewer, Bug Fixer và Build Agent. Pipeline cũ vẫn chạy tuần tự; lõi mới hỗ trợ task graph có dependency, kiểm tra chu trình và chỉ truyền kết quả của task phụ thuộc. Lõi có router và giao diện Models cho phép ánh xạ từng vai trò sang provider/model deployment riêng; các pipeline vẫn chạy tuần tự.
 - **Files:** nhập ZIP dự án, đọc tệp văn bản, xem trước đề xuất thay thế một tệp và xác nhận trước khi lưu; có sao lưu.
 - **Models:** có thể chọn GGUF local hoặc endpoint HTTPS tự quản lý tương thích OpenAI Chat Completions. Client hỗ trợ bearer token và lưu token mã hóa bằng Android Keystore. Repository có gateway Transformers/PyTorch prototype, nhưng chưa có server PYZ được triển khai sẵn.
@@ -37,7 +37,7 @@ Chi tiết và các cổng phát hành nằm trong:
 - AGP 8.7.3, Gradle 8.9, JDK 17.
 - compileSdk 35, targetSdk 35, minSdk 24.
 - Runtime local tùy chọn: `dev.ffmpegkit-maintained:llama-android:0.1.1`, suy luận GGUF trên CPU/NEON.
-- Runtime server tùy chọn: provider HTTPS tương thích `/v1/chat/completions`, phản hồi không streaming.
+- Runtime server tùy chọn: provider HTTPS tương thích `/v1/chat/completions`, phản hồi không streaming. Gateway có test API và test giả lập chính sách nạp runtime CPU/CUDA; chưa thay thế smoke test với model thật.
 - Cấu hình bridge hiện tại: context 1024, 2 luồng CPU, GPU layers 0, tối đa 96 token đầu ra.
 - Không có GPU acceleration trong cấu hình local hiện tại. Chế độ server chỉ hoạt động khi người dùng tự triển khai endpoint tương thích.
 - Người dùng tự chọn model GGUF; model không được đóng gói trong APK.

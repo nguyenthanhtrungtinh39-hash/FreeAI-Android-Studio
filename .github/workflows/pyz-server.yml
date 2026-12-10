@@ -29,8 +29,8 @@ jobs:
           cache-dependency-path: server/requirements-test.txt
       - name: Install test dependencies
         run: python -m pip install -r server/requirements-test.txt
-      - name: Compile gateway
-        run: python -m py_compile server/app.py server/tests/test_app.py
+      - name: Compile gateway and deployment adapters
+        run: python -m py_compile server/app.py server/modal_app.py server/tests/test_app.py server/tests/test_transformers_runtime.py
       - name: Run gateway tests
         working-directory: server
         run: python -m pytest -q

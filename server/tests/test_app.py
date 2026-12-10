@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app import create_app
+from app import PromptTooLongError, configured_input_cap, configured_token_cap, create_app
 
 
 TOKEN = "test-token-that-is-long-enough-123456"
@@ -10,15 +10,18 @@ TOKEN = "test-token-that-is-long-enough-123456"
 class FakeRuntime:
     loaded = True
 
-    def __init__(self):
+    def __init__(self, answer="PYZ test response"):
         self.calls = []
+        self.answer = answer
 
     def load(self):
         self.loaded = True
 
     def generate(self, messages, max_tokens, temperature):
         self.calls.append((messages, max_tokens, temperature))
-        return "PYZ test response"
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer
 
 
 @pytest.fixture
@@ -100,6 +103,15 @@ def test_request_limits_are_enforced(client):
     assert response.status_code == 422
 
 
+def test_user_message_is_required(client, runtime):
+    payload = {"model": "pyz", "messages": [{"role": "system", "content": "Only system"}]}
+    response = client.post(
+        "/v1/chat/completions", json=payload, headers=auth()
+    )
+    assert response.status_code == 422
+    assert runtime.calls == []
+
+
 def test_model_list_is_allowlisted(client):
     response = client.get("/v1/models", headers=auth())
     assert response.status_code == 200
@@ -146,3 +158,49 @@ def test_invalid_generation_token_cap_uses_safe_default(runtime, monkeypatch):
         )
     assert response.status_code == 200
     assert runtime.calls[0][1] == 64
+
+
+def test_input_token_cap_is_clamped(monkeypatch):
+    monkeypatch.setenv("PYZ_MAX_INPUT_TOKENS", "999999")
+    assert configured_input_cap() == 32768
+
+
+def test_input_token_cap_uses_safe_default(monkeypatch):
+    monkeypatch.setenv("PYZ_MAX_INPUT_TOKENS", "bad")
+    assert configured_input_cap() == 8192
+
+
+def test_output_token_cap_is_clamped(monkeypatch):
+    monkeypatch.setenv("PYZ_MAX_NEW_TOKENS", "999999")
+    assert configured_token_cap() == 1024
+
+
+def test_oversized_prompt_returns_413_without_leaking_details(runtime):
+    runtime.answer = PromptTooLongError("prompt exceeded configured token budget")
+    with TestClient(create_app(runtime=runtime, token=TOKEN)) as test_client:
+        response = test_client.post(
+            "/v1/chat/completions", json=valid_payload(), headers=auth()
+        )
+    assert response.status_code == 413
+    assert "token budget" in response.json()["detail"]
+
+
+def test_inference_errors_are_sanitized(runtime):
+    runtime.answer = RuntimeError("private model path and secret")
+    with TestClient(create_app(runtime=runtime, token=TOKEN)) as test_client:
+        response = test_client.post(
+            "/v1/chat/completions", json=valid_payload(), headers=auth()
+        )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Inference failed"
+    assert "private model path" not in response.text
+
+
+def test_empty_model_answer_is_rejected(runtime):
+    runtime.answer = "  "
+    with TestClient(create_app(runtime=runtime, token=TOKEN)) as test_client:
+        response = test_client.post(
+            "/v1/chat/completions", json=valid_payload(), headers=auth()
+        )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "Model returned an empty answer"

@@ -1,11 +1,12 @@
-"""Minimal authenticated, self-hosted OpenAI-compatible PYZ gateway.
+"""Authenticated, bounded OpenAI-compatible PYZ inference gateway.
 
 Required environment:
   PYZ_API_TOKEN: long random bearer token (never commit it)
-  MODEL_ID: Hugging Face model ID or local model directory
+  MODEL_ID: approved Hugging Face model ID or local model directory
 Optional:
-  PYZ_MODEL_NAME: public model alias returned to clients (default: pyz)
-  PYZ_MAX_NEW_TOKENS: hard generation cap (default: 512; max: 1024)
+  PYZ_MODEL_NAME: public model alias (default: pyz)
+  PYZ_MAX_NEW_TOKENS: hard output cap (default: 512; max: 1024)
+  PYZ_MAX_INPUT_TOKENS: prompt token cap (default: 8192; max: 32768)
 """
 from __future__ import annotations
 
@@ -49,6 +50,10 @@ class ChatCompletionRequest(BaseModel):
         return self
 
 
+class PromptTooLongError(ValueError):
+    """Raised when a prompt plus requested completion cannot fit model limits."""
+
+
 class Runtime(Protocol):
     loaded: bool
 
@@ -79,17 +84,24 @@ class SlidingWindowRateLimiter:
             return None
 
 
-def configured_token_cap() -> int:
-    """Parse and clamp the environment cap so bad config cannot create invalid generation args."""
+def _bounded_env_int(name: str, default: int, minimum: int, maximum: int) -> int:
     try:
-        value = int(os.getenv("PYZ_MAX_NEW_TOKENS", "512"))
+        value = int(os.getenv(name, str(default)))
     except (TypeError, ValueError):
-        value = 512
-    return max(1, min(value, 1024))
+        value = default
+    return max(minimum, min(value, maximum))
+
+
+def configured_token_cap() -> int:
+    return _bounded_env_int("PYZ_MAX_NEW_TOKENS", 512, 1, 1024)
+
+
+def configured_input_cap() -> int:
+    return _bounded_env_int("PYZ_MAX_INPUT_TOKENS", 8192, 128, 32768)
 
 
 class TransformersRuntime:
-    """Lazy Transformers/PyTorch runtime; downloads only the configured model."""
+    """Lazy Transformers/PyTorch runtime with explicit prompt/context bounds."""
 
     def __init__(self, model_id: str):
         self.model_id = model_id
@@ -98,25 +110,52 @@ class TransformersRuntime:
         self._model = None
         self._tokenizer = None
         self._device = "cpu"
+        self._context_limit = None
+        self._max_input_tokens = configured_input_cap()
 
     def load(self) -> None:
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         self._device = "cuda" if torch.cuda.is_available() else "cpu"
-        dtype = torch.float16 if self._device == "cuda" else torch.float32
+        if self._device == "cuda":
+            dtype = (
+                torch.bfloat16
+                if torch.cuda.is_bf16_supported()
+                else torch.float16
+            )
+        else:
+            dtype = torch.float32
+
         self._tokenizer = AutoTokenizer.from_pretrained(
-            self.model_id, trust_remote_code=False
+            self.model_id, trust_remote_code=False, use_fast=True
         )
+        if self._tokenizer.pad_token_id is None and self._tokenizer.eos_token_id is not None:
+            self._tokenizer.pad_token = self._tokenizer.eos_token
+
+        load_options = {
+            "torch_dtype": dtype,
+            "trust_remote_code": False,
+            "low_cpu_mem_usage": True,
+        }
+        if self._device == "cuda":
+            load_options["device_map"] = "auto"
         self._model = AutoModelForCausalLM.from_pretrained(
-            self.model_id,
-            torch_dtype=dtype,
-            device_map="auto" if self._device == "cuda" else None,
-            trust_remote_code=False,
+            self.model_id, **load_options
         )
         if self._device == "cpu":
             self._model.to("cpu")
         self._model.eval()
+
+        raw_context = getattr(self._model.config, "max_position_embeddings", None)
+        if raw_context is None:
+            raw_context = getattr(self._model.config, "n_positions", None)
+        try:
+            context_limit = int(raw_context)
+            if context_limit > 0 and context_limit < 1_000_000:
+                self._context_limit = context_limit
+        except (TypeError, ValueError):
+            self._context_limit = None
         self.loaded = True
 
     def generate(self, messages: list[dict], max_tokens: int, temperature: float) -> str:
@@ -126,23 +165,56 @@ class TransformersRuntime:
             raise RuntimeError("model is not loaded")
         if self._tokenizer.chat_template is None:
             raise RuntimeError("selected tokenizer has no chat template")
+
         with self._lock:
             prompt = self._tokenizer.apply_chat_template(
                 messages, tokenize=False, add_generation_prompt=True
             )
-            inputs = self._tokenizer(prompt, return_tensors="pt")
-            device = next(self._model.parameters()).device
+            inputs = self._tokenizer(
+                prompt, return_tensors="pt", add_special_tokens=False
+            )
+            prompt_tokens = int(inputs["input_ids"].shape[1])
+            if prompt_tokens > self._max_input_tokens:
+                raise PromptTooLongError(
+                    f"Prompt has {prompt_tokens} tokens; limit is {self._max_input_tokens}"
+                )
+            if (
+                self._context_limit is not None
+                and prompt_tokens + max_tokens > self._context_limit
+            ):
+                raise PromptTooLongError(
+                    "Prompt and requested completion exceed the model context window"
+                )
+
+            # With Accelerate device_map="auto", the first arbitrary parameter
+            # may be CPU-offloaded. Inputs must start on the input-embedding
+            # device so dispatch hooks can route activations across devices.
+            embedding_layer = self._model.get_input_embeddings()
+            if embedding_layer is not None:
+                device = embedding_layer.weight.device
+            else:
+                device = next(self._model.parameters()).device
+            if getattr(device, "type", None) == "meta":
+                raise RuntimeError("model input embeddings are not materialized")
             inputs = {key: value.to(device) for key, value in inputs.items()}
             options = {
                 "max_new_tokens": max_tokens,
                 "do_sample": temperature > 0,
-                "pad_token_id": self._tokenizer.eos_token_id,
+                "use_cache": True,
             }
+            if self._tokenizer.eos_token_id is not None:
+                options["eos_token_id"] = self._tokenizer.eos_token_id
+                pad_id = self._tokenizer.pad_token_id
+                options["pad_token_id"] = (
+                    self._tokenizer.eos_token_id if pad_id is None else pad_id
+                )
             if temperature > 0:
                 options["temperature"] = temperature
+                options["top_p"] = 0.9
+
             with torch.inference_mode():
                 output = self._model.generate(**inputs, **options)
-            generated = output[0][inputs["input_ids"].shape[1]:]
+            generated = output[0][prompt_tokens:]
             return self._tokenizer.decode(
                 generated, skip_special_tokens=True
             ).strip()
@@ -177,7 +249,7 @@ def create_app(
             active_runtime.load()
         yield
 
-    app = FastAPI(title="PYZ Gateway", version="0.2.1", lifespan=lifespan)
+    app = FastAPI(title="PYZ Gateway", version="0.3.0", lifespan=lifespan)
 
     def require_bearer(
         credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
@@ -228,11 +300,13 @@ def create_app(
                     min(request.max_tokens, configured_token_cap()),
                     request.temperature,
                 )
+            except PromptTooLongError as exc:
+                raise HTTPException(status_code=413, detail=str(exc)) from exc
             except Exception as exc:
                 raise HTTPException(status_code=503, detail="Inference failed") from exc
         finally:
             inference_slots.release()
-        if not answer:
+        if not isinstance(answer, str) or not answer.strip():
             raise HTTPException(status_code=503, detail="Model returned an empty answer")
         now = int(time.time())
         return {

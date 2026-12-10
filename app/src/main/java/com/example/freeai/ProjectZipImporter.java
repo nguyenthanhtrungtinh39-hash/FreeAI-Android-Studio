@@ -66,6 +66,11 @@ public final class ProjectZipImporter {
 
     private static boolean isTextSource(String path) {
         String lower = path.toLowerCase(Locale.ROOT);
+        // Do not import common local credentials or signing material into the agent workspace.
+        String[] sensitive = {".env", "secret", "credential", "password", "keystore", "signing",
+            "local.properties", "gradle.properties", "google-services.json", ".npmrc", ".netrc",
+            ".pem", ".p12", ".pfx", ".jks", ".key"};
+        for (String marker : sensitive) if (lower.contains(marker)) return false;
         String[] extensions = {".java", ".kt", ".xml", ".gradle", ".kts", ".properties",
             ".json", ".md", ".txt", ".yml", ".yaml", ".pro", ".toml", ".sh", ".py",
             ".js", ".ts", ".css", ".html", ".sql", ".c", ".cc", ".cpp", ".h", ".hpp"};
