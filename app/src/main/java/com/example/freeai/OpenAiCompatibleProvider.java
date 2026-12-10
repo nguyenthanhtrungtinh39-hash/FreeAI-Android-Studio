@@ -31,6 +31,7 @@ public final class OpenAiCompatibleProvider implements ModelProvider {
     @Override public String getId() { return "self-hosted-openai-compatible"; }
     @Override public String getDisplayName() { return "PYZ self-hosted · " + model; }
     @Override public boolean isReady() { return endpoint.startsWith("https://"); }
+    @Override public boolean supportsParallelRequests() { return true; }
 
     @Override
     public String generate(String systemPrompt, List<ChatTurn> conversation,
