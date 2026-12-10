@@ -105,7 +105,7 @@ public class WorkspacePatchApplierTest {
             assertTrue(expected.getMessage().contains("Duplicate"));
         }
 
-        char[] large = new char[1024 * 1024 + 1];
+        char[] large = new char[2 * 1024 * 1024 + 1];
         Arrays.fill(large, 'x');
         try {
             WorkspacePatchApplier.apply(
@@ -115,7 +115,7 @@ public class WorkspacePatchApplierTest {
             );
             fail("Expected oversized replacement rejection");
         } catch (IllegalArgumentException expected) {
-            assertTrue(expected.getMessage().contains("1 MiB"));
+            assertTrue(expected.getMessage().contains("2 MiB"));
         }
     }
 
