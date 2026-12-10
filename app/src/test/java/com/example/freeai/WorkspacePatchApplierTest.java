@@ -124,13 +124,21 @@ public class WorkspacePatchApplierTest {
     public void rollsBackEarlierFilesWhenALaterWriteFails() throws Exception {
         workspace.writeText("a.txt", "old-a");
         workspace.writeText("b.txt", "old-b");
-        WorkspaceFileManager failing = new WorkspaceFileManager(temporaryRoot) {
-            @Override
-            public synchronized void writeText(String path, String content) throws Exception {
+        WorkspacePatchApplier.WorkspaceAccess failing = new WorkspacePatchApplier.WorkspaceAccess() {
+            @Override public boolean exists(String path) throws Exception {
+                return workspace.exists(path);
+            }
+            @Override public String readText(String path) throws Exception {
+                return workspace.readText(path);
+            }
+            @Override public boolean delete(String path) throws Exception {
+                return workspace.delete(path);
+            }
+            @Override public void writeText(String path, String content) throws Exception {
                 if ("b.txt".equals(path) && "new-b".equals(content)) {
                     throw new IOException("simulated disk failure");
                 }
-                super.writeText(path, content);
+                workspace.writeText(path, content);
             }
         };
 
