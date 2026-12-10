@@ -87,7 +87,7 @@ public final class OpenAiCompatibleProvider implements ModelProvider {
             if (answer.trim().isEmpty()) throw new IllegalStateException("Server returned empty answer");
             JSONArray toolTrace = responseJson.optJSONArray("pyz_tool_trace");
             if (toolTrace != null && toolTrace.length() > 0) {
-                StringBuilder traceText = new StringBuilder("\\n\\n[PYZ đã thử công cụ: ");
+                StringBuilder traceText = new StringBuilder("\n\n[PYZ đã thử công cụ: ");
                 for (int i = 0; i < toolTrace.length(); i++) {
                     if (i > 0) traceText.append(", ");
                     JSONObject item = toolTrace.optJSONObject(i);
