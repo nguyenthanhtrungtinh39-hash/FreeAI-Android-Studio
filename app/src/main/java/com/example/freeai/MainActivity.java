@@ -18,6 +18,7 @@ import java.io.*;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import android.database.Cursor;
 import android.provider.OpenableColumns;
 
@@ -30,6 +31,8 @@ public class MainActivity extends Activity {
     private EditText composer;
     private TextView status;
     private final ExecutorService aiExecutor=Executors.newSingleThreadExecutor();
+    private final AtomicBoolean agentRunCancelled=new AtomicBoolean(false);
+    private volatile boolean agentRunActive=false;
     private String activeTab="Chat", mode="Code", attachedName="", attachedContent="", composerDraft="";
 
     int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
@@ -219,15 +222,29 @@ public class MainActivity extends Activity {
         root.addView(composerDock);
     }
     void buildAgents(){
-        heading("Agent team","Sáu vai trò tuần tự, có thể gán model server riêng trong Models.");
-        content.addView(text("Pipeline lấy yêu cầu gần nhất và trích một phần mã nguồn/văn bản an toàn từ Workspace để các vai trò có ngữ cảnh dự án. Chỉ đọc, không tự ghi tệp. Mỗi vai trò dùng server riêng nếu đã cấu hình; nếu không sẽ dùng backend mặc định.",12,MUTED,false));space(content,10);
-        Button run=button("Chạy Agent Pipeline  ▶",true);
-        run.setOnClickListener(v->runAgentPipeline());content.addView(run);space(content,14);
+        heading("Agent team","Sáu vai trò chuyên môn · dependency-aware multi-agent graph.");
+        content.addView(text("Pipeline lấy yêu cầu gần nhất và trích một phần mã nguồn/văn bản an toàn từ Workspace. Planner chạy trước; UI Designer và Android Developer có thể chạy song song nếu mọi provider hỗ trợ. Reviewer, Bug Fixer và Build Agent chạy theo dependency. Pipeline chỉ tạo báo cáo, không tự ghi tệp hoặc chạy Gradle.",12,MUTED,false));space(content,10);
+        Button run=button(agentRunActive?"Agent Pipeline đang chạy…":"Chạy Agent Pipeline  ▶",true);
+        run.setEnabled(!agentRunActive);
+        if(!agentRunActive)run.setOnClickListener(v->runAgentPipeline());
+        content.addView(run);
+        if(agentRunActive){
+            space(content,6);
+            Button stop=button(agentRunCancelled.get()?"Đang gửi yêu cầu dừng…":"Dừng Agent Pipeline",false);
+            stop.setEnabled(!agentRunCancelled.get());
+            stop.setOnClickListener(v->{
+                agentRunCancelled.set(true);
+                toast("Đã gửi yêu cầu dừng; tác vụ đang chạy sẽ kết thúc an toàn khi provider phản hồi.");
+                showApp();
+            });
+            content.addView(stop);
+        }
+        space(content,14);
         String[][] agents={{"◈","Planner","Phân tích yêu cầu, kiến trúc và chia task."},{"✧","UI Designer","Luồng màn hình, component và trải nghiệm."},{"⌘","Developer","Triển khai code và thay đổi nhiều file."},{"✓","Reviewer","Kiểm tra lỗi, bảo mật và chất lượng code."},{"⚡","Bug Fixer","Phân tích log và đề xuất bản sửa."},{"▣","Build Agent","Gradle, GitHub Actions và APK."}};
         for(String[] ag:agents){LinearLayout p=panel();LinearLayout r=row();r.addView(text(ag[0],22,ACCENT,true));
             LinearLayout c=col();c.addView(text(ag[1],15,FG,true));c.addView(text(ag[2],11,MUTED,false));
             LinearLayout.LayoutParams q=new LinearLayout.LayoutParams(0,-2,1);q.leftMargin=dp(12);r.addView(c,q);r.addView(pill("ROLE",PURPLE));p.addView(r);content.addView(p);space(content,9);}
-        TextView note=text("Các vai trò chạy tuần tự theo dependency. Có thể định tuyến từng vai trò sang endpoint/model riêng ở Models; pipeline hiện chưa chạy song song và chưa tự ghi nhiều tệp hoặc chạy Gradle.",11,MUTED,false);
+        TextView note=text("Model local/non-thread-safe vẫn chạy tuần tự. Khi dùng các server HTTPS hỗ trợ đồng thời, hai nhánh UI/Android có thể chạy song song. Muốn AI sửa mã, dùng Workspace để xem trước và duyệt patch riêng.",11,MUTED,false);
         content.addView(note);space(content,14);
         LinearLayout evolution=panel();evolution.addView(text("✦  PYZ EVOLUTION LAB",13,PURPLE,true));space(evolution,6);
         evolution.addView(text("Đánh giá cấu trúc workspace, tìm điểm yếu và tạo kế hoạch nâng cấp phiên bản có tiêu chí kiểm thử. Không tự ghi đè mã nguồn.",12,MUTED,false));space(evolution,10);
