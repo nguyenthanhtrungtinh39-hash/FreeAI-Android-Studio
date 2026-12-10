@@ -107,10 +107,10 @@ def convert_units(value: Any, category: str, from_unit: str, to_unit: str) -> di
     if category == "temperature" and from_unit == "k" and number < 0:
         raise ToolInputError("Temperature below absolute zero is not allowed")
     base = number * units[from_unit][0] + units[from_unit][1]
+    if category == "temperature" and base < -273.15 - 1e-9:
+        raise ToolInputError("Temperature below absolute zero is not allowed")
     result = (base - units[to_unit][1]) / units[to_unit][0]
     _validate_number(result)
-    if category == "temperature" and to_unit == "k" and result < 0:
-        raise ToolInputError("Temperature below absolute zero is not allowed")
     return {
         "value": number, "category": category, "from_unit": from_unit,
         "to_unit": to_unit, "result": result,
