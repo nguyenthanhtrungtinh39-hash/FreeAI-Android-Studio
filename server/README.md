@@ -14,6 +14,8 @@ This directory contains a minimal authenticated Transformers/PyTorch inference g
 - A process-local sliding-window rate limit defaults to 60 authenticated requests per 60 seconds.
 - Inference admission is bounded; the default allows one active generation and returns HTTP 503 with `Retry-After` rather than building an unbounded in-process queue.
 - Streaming is explicitly rejected; the current Android provider expects a complete JSON response.
+- Prompt tokenization is bounded by `PYZ_MAX_INPUT_TOKENS` (default 8192, hard cap 32768); prompts that exceed the model context window are rejected with HTTP 413 rather than silently truncated or sent to generation.
+- GPU loading selects BF16 when supported and FP16 otherwise; CPU fallback uses FP32. Model loading uses low-memory loading where supported, and generation runs in inference mode with KV caching.
 
 ## Local setup
 
@@ -26,6 +28,8 @@ python -m pip install -r requirements.txt
 export PYZ_API_TOKEN="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 export MODEL_ID="your-approved-huggingface-model-id"
 export PYZ_MODEL_NAME="pyz"
+export PYZ_MAX_INPUT_TOKENS="8192"
+export PYZ_MAX_NEW_TOKENS="512"
 uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
@@ -52,6 +56,7 @@ GitHub Actions runs syntax checks and gateway tests without downloading model we
 - Health endpoint is a simple readiness indicator, not full observability.
 - CPU inference may be slow. A temporary free GPU notebook is not an always-on host.
 - The app currently uses a non-streaming HTTP response and a long read timeout.
+- Input-token limits are a safety bound, not a promise that every model supports an 8192-token context; the selected model's own context window is enforced as well.
 - The project has not yet deployed a persistent model server or performed a real model-quality evaluation.
 
 See [PYZ Architecture v2](../docs/PYZ_ARCHITECTURE_V2.md) and [Free Compute Strategy](../docs/FREE_COMPUTE_STRATEGY.md).
