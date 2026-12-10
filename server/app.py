@@ -20,7 +20,7 @@ from contextlib import asynccontextmanager
 from math import ceil
 from typing import Literal, Protocol
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -294,8 +294,19 @@ def create_app(
         return {"object": "list", "data": TOOL_CATALOG}
 
     @app.post("/v1/tools/{tool_name}", dependencies=[Depends(require_bearer)])
-    def run_tool(tool_name: str, arguments: dict):
+    async def run_tool(tool_name: str, request: Request):
         """Run one allow-listed, bounded tool; arbitrary code is never executed."""
+        import json
+
+        body = await request.body()
+        if len(body) > 4096:
+            raise HTTPException(status_code=413, detail="Tool request body exceeds 4096 bytes")
+        try:
+            arguments = json.loads(body)
+        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+            raise HTTPException(status_code=400, detail="Tool request must be valid JSON") from exc
+        if not isinstance(arguments, dict):
+            raise HTTPException(status_code=400, detail="Tool arguments must be a JSON object")
         try:
             result = execute_tool(tool_name, arguments)
         except ToolInputError as exc:
