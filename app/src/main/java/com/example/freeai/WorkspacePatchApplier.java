@@ -188,7 +188,11 @@ public final class WorkspacePatchApplier {
         String[] blocked = {
             ".env", "secret", "credential", "password", "keystore", "signing",
             "local.properties", "gradle.properties", "google-services.json",
-            ".npmrc", ".netrc", ".pem", ".p12", ".pfx", ".jks", ".key"
+            ".npmrc", ".netrc", ".pem", ".p12", ".pfx", ".jks", ".key",
+            ".crt", ".cer", ".der", ".p8", ".mobileprovision", ".ssh",
+            "id_rsa", "id_ed25519", "authorized_keys", "known_hosts",
+            "private_key", "service-account", "service_account",
+            "firebase-adminsdk", "client_secret", "api_key", "apikey", "oauth"
         };
         for (String marker : blocked) {
             if (lower.contains(marker)) {
