@@ -530,7 +530,7 @@ public class MainActivity extends Activity {
         if(!useRemote&&!LocalLlmBridge.isLoaded()){
             toast("Hãy nạp model local hoặc cấu hình PYZ server trước");return;
         }
-        EditText pathsInput=edit("src/MainActivity.java\nsrc/AgentOrchestrator.java",4);
+        EditText pathsInput=edit("src/MainActivity.java\n+src/NewHelper.java",4);
         pathsInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         EditText requestInput=edit("Mô tả thay đổi cần thực hiện trên các tệp đã chọn",4);
         requestInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE);
@@ -557,23 +557,33 @@ public class MainActivity extends Activity {
                 for(String requested:requestedPaths){
                     String rawPath=requested.trim();
                     if(rawPath.isEmpty())continue;
-                    String path=WorkspacePatchApplier.validatePath(rawPath);
+                    boolean createNew=rawPath.startsWith("+");
+                    String path=WorkspacePatchApplier.validatePath(
+                        createNew?rawPath.substring(1):rawPath
+                    );
                     if(originals.containsKey(path))throw new IllegalArgumentException("Đường dẫn bị lặp: "+path);
                     if(originals.size()>=maxFiles)throw new IllegalArgumentException("Chỉ hỗ trợ tối đa "+maxFiles+" tệp trong một lượt.");
-                    if(!manager.exists(path))throw new IllegalArgumentException("Không tìm thấy tệp: "+path);
-                    String source=manager.readText(path);
+                    boolean exists=manager.exists(path);
+                    if(createNew&&exists)throw new IllegalArgumentException("Tệp đã tồn tại, bỏ dấu + để sửa: "+path);
+                    if(!createNew&&!exists)throw new IllegalArgumentException("Không tìm thấy tệp; thêm dấu + ở đầu để tạo mới: "+path);
+                    String source=exists?manager.readText(path):"";
                     totalChars+=path.length()+source.length();
                     if(totalChars>sourceLimit)throw new IllegalArgumentException(
                         "Tổng nội dung vượt giới hạn "+sourceLimit+" ký tự cho runtime đang chọn."
                     );
-                    originals.put(path,source);
+                    originals.put(path,exists?source:null);
                 }
                 if(originals.isEmpty())throw new IllegalArgumentException("Hãy nhập ít nhất một đường dẫn tệp.");
             }catch(Exception e){toast("Không thể chuẩn bị patch: "+e.getMessage());return;}
             StringBuilder filesPrompt=new StringBuilder();
             for(Map.Entry<String,String> entry:originals.entrySet()){
-                filesPrompt.append("\n\n--- FILE: ").append(entry.getKey()).append(" ---\n")
-                    .append(entry.getValue());
+                if(entry.getValue()==null){
+                    filesPrompt.append("\n\n--- NEW FILE: ").append(entry.getKey())
+                        .append(" (does not exist yet) ---\n");
+                }else{
+                    filesPrompt.append("\n\n--- FILE: ").append(entry.getKey()).append(" ---\n")
+                        .append(entry.getValue());
+                }
             }
             dialog.dismiss();
             toast("AI đang phân tích "+originals.size()+" tệp và tạo patch…");
