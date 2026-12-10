@@ -45,7 +45,7 @@ PYZ Intelligence Core
 
 1. **Client**: presentation, local preferences, file selection, explicit approvals. It must not contain server secrets or pretend to execute remote tools locally.
 2. **Gateway**: HTTPS only, authentication, request size/time limits, per-user quotas, model allow-list, redacted operational logs.
-3. **Orchestrator**: creates a validated dependency graph, passes only declared dependency outputs, records agent inputs/outputs, supports cancellation and bounded retries. The current Android graph validates unknown dependencies, duplicate IDs and cycles, then executes in deterministic topological order through one provider sequentially. Specialist roles are not separate foundation models unless separate model deployments are configured.
+3. **Orchestrator**: creates a validated dependency graph, passes only declared dependency outputs, records agent inputs/outputs, supports cancellation and bounded retries. The current Android graph validates unknown dependencies, duplicate IDs and cycles, then executes in deterministic topological order. A role-aware provider router can map specialist roles to distinct configured providers; the current Android UI does not yet expose role-to-provider mapping, so default app flows still use one provider sequentially. Separate provider endpoints do not themselves create independent PYZ foundation models.
 4. **Provider interface**: model-agnostic contract. A provider declares capabilities (chat, streaming, tools, vision, embeddings) instead of assuming all models support all features.
 5. **Tool engine**: allow-listed tools with schemas, timeouts, least privilege, and approval before writes, builds, publishing, or external side effects.
 6. **Workspace engine**: immutable project snapshot, patch/diff, static checks, tests, build, user approval, backup, rollback.
@@ -62,7 +62,7 @@ The Android app supports a configured HTTPS Chat Completions endpoint and bearer
 
 ## Agent execution contract
 
-Each run has a run ID, validated task graph, cancellation token, and structured outputs. Tasks may declare dependencies; each task receives only outputs from those dependencies, rather than every unrelated prior answer. The current implementation uses one configured provider sequentially, so independent graph branches are not yet run in parallel and roles are not independent models. A role may propose work but cannot silently write files or publish. Reviewer checks the plan and patch; the user approves side effects. Failures are preserved as failures, not rewritten as success.
+Each run has a run ID, validated task graph, cancellation token, and structured outputs. Tasks may declare dependencies; each task receives only outputs from those dependencies, rather than every unrelated prior answer. The orchestrator supports an explicit role-to-provider map and still executes tasks sequentially. Default UI flows use the single selected provider because role-specific endpoint configuration is not yet exposed. Independent graph branches are not yet run in parallel. A role may propose work but cannot silently write files or publish. Reviewer checks the plan and patch; the user approves side effects. Failures are preserved as failures, not rewritten as success.
 
 ## Coding agent lifecycle
 
