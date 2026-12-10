@@ -497,7 +497,7 @@ public class MainActivity extends Activity {
         EditText preview=edit("Bản sửa do AI đề xuất",14);preview.setText(proposal);preview.setMinLines(14);
         ScrollView scroll=new ScrollView(this);scroll.addView(preview);
         AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Xem trước bản sửa")
-            .setMessage("Kiểm tra nội dung trước khi lưu. Bản gốc sẽ được sao lưu.")
+            .setMessage("Kiểm tra nội dung trước khi lưu. Bản gốc sẽ được sao lưu; nếu tệp đã thay đổi kể từ lúc tạo đề xuất, PYZ sẽ từ chối ghi đè.")
             .setView(scroll).setPositiveButton("Lưu bản sửa",null).setNegativeButton("Hủy",null).create();
         dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
             try{
