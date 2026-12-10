@@ -12,6 +12,7 @@ import torch
 from peft import PeftModel
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from validate_benchmark import load_jsonl
+from benchmark_utils import calculate_input_budget, get_model_context_limit, resolve_input_device
 
 
 def sha256_file(path: Path):
@@ -67,20 +68,13 @@ def main():
     if args.adapter:
         model = PeftModel.from_pretrained(model, args.adapter)
     model.eval()
-    context_limit = getattr(model.config, "max_position_embeddings", None)
-    if context_limit is None:
-        context_limit = getattr(model.config, "n_positions", None)
+    context_limit = get_model_context_limit(model.config)
     try:
-        context_limit = int(context_limit)
-        if context_limit <= 0 or context_limit >= 1_000_000:
-            context_limit = None
-    except (TypeError, ValueError):
-        context_limit = None
-    if context_limit is not None and args.max_new_tokens >= context_limit:
-        parser.error(
-            f"max-new-tokens ({args.max_new_tokens}) must be smaller than "
-            f"the model context window ({context_limit})"
+        allowed_input = calculate_input_budget(
+            args.max_input_tokens, args.max_new_tokens, context_limit
         )
+    except ValueError as exc:
+        parser.error(str(exc))
 
     if torch.cuda.is_available():
         torch.cuda.reset_peak_memory_stats()
@@ -97,19 +91,12 @@ def main():
                 prompt, return_tensors="pt", add_special_tokens=False
             )
             prompt_token_count = int(inputs["input_ids"].shape[1])
-            allowed_input = min(
-                args.max_input_tokens,
-                context_limit - args.max_new_tokens if context_limit else args.max_input_tokens,
-            )
             if prompt_token_count > allowed_input:
                 raise ValueError(
                     f"Task {row['id']} has {prompt_token_count} prompt tokens; "
                     f"allowed input limit is {allowed_input}. Shorten the task or use a larger context model."
                 )
-            embedding_layer = model.get_input_embeddings()
-            device = embedding_layer.weight.device if embedding_layer is not None else next(model.parameters()).device
-            if getattr(device, "type", None) == "meta":
-                raise RuntimeError("Model input embeddings are not materialized")
+            device = resolve_input_device(model)
             inputs = {key: value.to(device) for key, value in inputs.items()}
             generation = {
                 "max_new_tokens": args.max_new_tokens,
