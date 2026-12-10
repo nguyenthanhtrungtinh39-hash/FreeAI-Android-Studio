@@ -19,8 +19,8 @@ public class WorkspacePatchParserTest {
     @Test
     public void parsesStrictMultiFileJsonAndPreservesExpectedOriginals() throws Exception {
         String json = "{\"changes\":["
-            + "{\"path\":\"src/A.java\",\"replacement\":\"class A {\\n int x; }\\"},"
-            + "{\"path\":\"src/B.java\",\"replacement\":\"class B {\\n int y; }\\"}"
+            + "{\"path\":\"src/A.java\",\"replacement\":\"class A {\\n int x; }\"},"
+            + "{\"path\":\"src/B.java\",\"replacement\":\"class B {\\n int y; }\"}"
             + "]}";
         List<WorkspacePatchApplier.Change> changes =
             WorkspacePatchParser.parse(json, originals());
