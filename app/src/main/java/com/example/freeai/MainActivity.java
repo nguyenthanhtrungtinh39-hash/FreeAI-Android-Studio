@@ -485,8 +485,9 @@ public class MainActivity extends Activity {
             aiExecutor.execute(()->{
                 try{
                     String answer=testProvider.generate(
-                        "Bạn là máy chủ kiểm tra PYZ. Hãy trả lời đúng một câu: PYZ server OK.",
-                        java.util.Collections.emptyList(),null);
+                        "Bạn là máy chủ kiểm tra PYZ. Trả lời ngắn gọn, đúng yêu cầu người dùng.",
+                        Collections.singletonList(new ChatTurn(ChatTurn.Role.USER,
+                            "Hãy trả lời đúng một câu: PYZ server OK.")),null);
                     String preview=answer.length()>90?answer.substring(0,90):answer;
                     runOnUiThread(()->{testRemote.setEnabled(true);toast("Kết nối thành công: "+preview);});
                 }catch(Throwable error){
@@ -533,8 +534,9 @@ public class MainActivity extends Activity {
                     aiExecutor.execute(()->{
                         try{
                             String answer=testProvider.generate(
-                                "You are a PYZ endpoint connectivity check. Reply with exactly: PYZ ROLE OK.",
-                                Collections.<ChatTurn>emptyList(),null);
+                                "You are a PYZ endpoint connectivity check. Reply briefly to the user.",
+                                Collections.singletonList(new ChatTurn(ChatTurn.Role.USER,
+                                    "Reply with exactly: PYZ ROLE OK.")),null);
                             String preview=answer.length()>70?answer.substring(0,70):answer;
                             runOnUiThread(()->{
                                 testRole.setEnabled(true);
@@ -662,7 +664,8 @@ public class MainActivity extends Activity {
         aiExecutor.execute(()->{
             try{
                 String answer=endpoint.isEmpty()?LocalLlmBridge.generate(prompt)
-                    :provider.generate(prompt,java.util.Collections.emptyList(),null);
+                    :provider.generate("Bạn là trợ lý PyzAgent. Trả lời yêu cầu của người dùng rõ ràng và trung thực.",
+                        Collections.singletonList(new ChatTurn(ChatTurn.Role.USER,prompt)),null);
                 String label=endpoint.isEmpty()?"LOCAL":"SELF-HOSTED";
                 String updated=prefs.getString("chat_history","")+"\n\nPYZAGENT · "+label+"\n"+answer;
                 if(updated.length()>12000)updated=updated.substring(updated.length()-12000);
