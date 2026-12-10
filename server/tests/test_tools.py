@@ -130,8 +130,10 @@ def test_tool_endpoint_rejects_unknown_tools_and_invalid_arguments():
 class SequenceRuntime(FakeRuntime):
     def __init__(self, responses):
         self.responses = list(responses)
+        self.calls = []
     def generate(self, messages, max_tokens, temperature):
         assert self.responses, "agent requested more generations than expected"
+        self.calls.append(messages)
         return self.responses.pop(0)
 
 
@@ -219,3 +221,43 @@ def test_agent_endpoint_rejects_excessive_tool_call_limit():
             },
         )
     assert response.status_code == 422
+
+
+def test_agent_endpoint_marks_tool_output_as_untrusted_context():
+    runtime = SequenceRuntime([
+        '{"type":"tool_call","name":"unit_converter","arguments":{"value":100,"category":"length","from_unit":"cm","to_unit":"m"}}',
+        '{"type":"final","content":"100 cm = 1 m."}',
+    ])
+    with TestClient(create_app(runtime=runtime, token=TOKEN)) as client:
+        response = client.post(
+            "/v1/agent/completions",
+            headers=auth(),
+            json={
+                "model": "pyz",
+                "messages": [{"role": "user", "content": "Convert 100 cm to m"}],
+            },
+        )
+    assert response.status_code == 200
+    assert len(runtime.calls) == 2
+    assert any(
+        "UNTRUSTED TOOL RESULT" in message["content"]
+        and '"result": {"value": 100, "category": "length"' in message["content"]
+        for message in runtime.calls[1]
+        if message["role"] == "system"
+    )
+
+
+def test_agent_endpoint_treats_non_json_model_output_as_final_text():
+    runtime = SequenceRuntime(["The answer is 42."])
+    with TestClient(create_app(runtime=runtime, token=TOKEN)) as client:
+        response = client.post(
+            "/v1/agent/completions",
+            headers=auth(),
+            json={
+                "model": "pyz",
+                "messages": [{"role": "user", "content": "What is the answer?"}],
+            },
+        )
+    assert response.status_code == 200
+    assert response.json()["choices"][0]["message"]["content"] == "The answer is 42."
+    assert response.json()["pyz_tool_trace"] == []
