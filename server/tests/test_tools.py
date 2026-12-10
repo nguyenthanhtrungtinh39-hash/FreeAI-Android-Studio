@@ -198,7 +198,7 @@ def test_agent_endpoint_does_not_execute_unknown_tool():
         )
     assert response.status_code == 200
     assert response.json()["choices"][0]["message"]["content"] == "I cannot use that tool."
-    assert response.json()["pyz_tool_trace"] == [{"name": "shell", "ok": False}]
+    assert response.json()["pyz_tool_trace"] == [{"name": "unknown", "ok": False}]
 
 
 def test_agent_endpoint_respects_zero_tool_call_limit():
