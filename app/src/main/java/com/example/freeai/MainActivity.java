@@ -514,6 +514,35 @@ public class MainActivity extends Activity {
             roleToken.setSingleLine(true);
             roleToken.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
             routing.addView(roleToken);space(routing,5);
+            Button testRole=button("Kiểm tra server của "+role.getTitle(),false);
+            testRole.setOnClickListener(v->{
+                String testEndpoint=roleEndpoint.getText().toString().trim();
+                String testModel=roleModel.getText().toString().trim();
+                String enteredToken=roleToken.getText().toString().trim();
+                if(testEndpoint.isEmpty()||!testEndpoint.startsWith("https://")){
+                    toast("Nhập endpoint HTTPS cho "+role.getTitle());return;
+                }
+                try{
+                    if(testModel.isEmpty())testModel=prefs.getString("remote_model","pyz");
+                    String testToken=enteredToken.isEmpty()
+                        ?SecureTokenStore.read(this,agentTokenId(role)):enteredToken;
+                    ModelProvider testProvider=ModelProviderFactory.create(testEndpoint,testModel,testToken);
+                    testRole.setEnabled(false);
+                    aiExecutor.execute(()->{
+                        try{
+                            String answer=testProvider.generate(
+                                "You are a PYZ endpoint connectivity check. Reply with exactly: PYZ ROLE OK.",
+                                Collections.<ChatTurn>emptyList(),null);
+                            String preview=answer.length()>70?answer.substring(0,70):answer;
+                            runOnUiThread(()->{testRole.setEnabled(true);toast(role.getTitle()+" kết nối OK: "+preview);});
+                        }catch(Throwable error){
+                            String message=error.getMessage()==null?error.getClass().getSimpleName():error.getMessage();
+                            runOnUiThread(()->{testRole.setEnabled(true);toast(role.getTitle()+" lỗi: "+message);});
+                        }
+                    });
+                }catch(Exception error){toast("Không kiểm tra được token: "+error.getMessage());}
+            });
+            routing.addView(testRole);space(routing,5);
             Button clearRoleToken=button("Xóa token riêng của vai trò này",false);
             clearRoleToken.setOnClickListener(v->{
                 try{SecureTokenStore.clear(this,agentTokenId(role));roleToken.setText("");toast("Đã xóa token "+role.getTitle());}
