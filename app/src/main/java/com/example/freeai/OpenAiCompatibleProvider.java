@@ -12,6 +12,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 public final class OpenAiCompatibleProvider implements ModelProvider {
+    private static final int MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+    private static final int MAX_ERROR_RESPONSE_BYTES = 32 * 1024;
     private final String endpoint;
     private final String model;
     private final String bearerToken;
@@ -28,6 +30,25 @@ public final class OpenAiCompatibleProvider implements ModelProvider {
         this.model = model;
         this.bearerToken = bearerToken == null ? "" : bearerToken.trim();
     }
+    private static String readBoundedResponse(InputStream stream, int maxBytes) throws java.io.IOException {
+        if (stream == null) return "";
+        try (InputStream input = stream;
+             java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                total += count;
+                if (total > maxBytes) {
+                    throw new java.io.IOException("Server response exceeds the "
+                        + maxBytes + " byte client limit");
+                }
+                output.write(buffer, 0, count);
+            }
+            return new String(output.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
     @Override public String getId() { return "self-hosted-openai-compatible"; }
     @Override public String getDisplayName() { return "PYZ self-hosted · " + model; }
     @Override public boolean isReady() { return endpoint.startsWith("https://"); }
@@ -68,18 +89,13 @@ public final class OpenAiCompatibleProvider implements ModelProvider {
             int status = connection.getResponseCode();
             InputStream stream = status >= 200 && status < 300
                 ? connection.getInputStream() : connection.getErrorStream();
-            StringBuilder response = new StringBuilder();
-            if (stream != null) {
-                try (BufferedReader reader = new BufferedReader(
-                        new InputStreamReader(stream, StandardCharsets.UTF_8))) {
-                    String line;
-                    while ((line = reader.readLine()) != null) response.append(line);
-                }
-            }
+            int responseLimit = status >= 200 && status < 300
+                ? MAX_RESPONSE_BYTES : MAX_ERROR_RESPONSE_BYTES;
+            String responseText = readBoundedResponse(stream, responseLimit);
             if (status < 200 || status >= 300)
                 throw new IllegalStateException("Server HTTP " + status + ": "
-                    + response.substring(0, Math.min(500, response.length())));
-            JSONObject responseJson = new JSONObject(response.toString());
+                    + responseText.substring(0, Math.min(500, responseText.length())));
+            JSONObject responseJson = new JSONObject(responseText);
             JSONArray choices = responseJson.optJSONArray("choices");
             if (choices == null || choices.length() == 0)
                 throw new IllegalStateException("Server response has no choices");
