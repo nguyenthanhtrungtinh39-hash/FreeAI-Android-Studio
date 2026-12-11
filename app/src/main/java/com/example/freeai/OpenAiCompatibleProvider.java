@@ -30,7 +30,7 @@ public final class OpenAiCompatibleProvider implements ModelProvider {
         this.model = model;
         this.bearerToken = bearerToken == null ? "" : bearerToken.trim();
     }
-    private static String readBoundedResponse(InputStream stream, int maxBytes) throws java.io.IOException {
+    static String readBoundedResponse(InputStream stream, int maxBytes) throws java.io.IOException {
         if (stream == null) return "";
         try (InputStream input = stream;
              java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream()) {
