@@ -1,6 +1,6 @@
 # PYZ Google Colab notebook
 
-Notebook huấn luyện LoRA thử nghiệm nằm tại:
+Notebook huấn luyện QLoRA thử nghiệm nằm tại:
 
 - [Mở notebook trong Google Colab](https://colab.research.google.com/github/nguyenthanhtrungtinh39-hash/FreeAI-Android-Studio/blob/feature/pyz-tool-runtime-v1/training/colab/PYZ_LoRA_Colab.ipynb)
 - [Xem file notebook trên GitHub](https://github.com/nguyenthanhtrungtinh39-hash/FreeAI-Android-Studio/blob/feature/modal-gpu-inference/training/colab/PYZ_LoRA_Colab.ipynb)
