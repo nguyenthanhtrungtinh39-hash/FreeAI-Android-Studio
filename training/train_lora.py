@@ -93,6 +93,8 @@ def main():
     train_rows, validation_rows, data_errors = validate_datasets(args.train, args.validation)
     if data_errors:
         parser.error("dataset validation failed: " + "; ".join(data_errors))
+    if args.load_in_4bit and not torch.cuda.is_available():
+        parser.error("--load-in-4bit requires a CUDA GPU; CPU 4-bit training is not supported")
     set_seed(args.seed)
     model_options = {"revision": args.revision} if args.revision else {}
     tokenizer = AutoTokenizer.from_pretrained(
