@@ -1,6 +1,6 @@
 package com.example.freeai;
 
-/** Specialist roles used by the sequential agent pipeline. */
+/** Specialist roles used by the dependency-aware agent pipeline. */
 public enum AgentRole {
     PLANNER("Planner", "PROJECT MANAGER / LEAD ARCHITECT",
         "Phân tích yêu cầu, nêu giả định, xác định MVP, kiến trúc, rủi ro, thứ tự triển khai và tiêu chí nghiệm thu. Không tự nhận đã sửa hoặc kiểm thử code."),

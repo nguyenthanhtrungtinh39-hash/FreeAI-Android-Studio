@@ -10,8 +10,8 @@ import java.util.Map;
 
 /**
  * Immutable dependency graph for specialist-agent tasks.
- * Execution order is deterministic and topological; the current orchestrator
- * still executes tasks sequentially through its configured provider.
+ * Execution order is deterministic and topological. Independent tasks may
+ * run concurrently when every selected provider explicitly supports it.
  */
 public final class AgentTaskGraph {
     public static final class Task {

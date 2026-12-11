@@ -36,3 +36,5 @@ jobs:
             --validation training/data/validation.jsonl
       - name: Validate benchmark schema
         run: python training/validate_benchmark.py --benchmark training/data/benchmark.jsonl
+      - name: Validate agent benchmark schema
+        run: python training/validate_agent_benchmark.py --benchmark training/agent_benchmark.jsonl

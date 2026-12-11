@@ -73,6 +73,156 @@ public class AgentOrchestratorTest {
         assertFalse(reviewInput.contains("result-2"));
     }
 
+    private static class ParallelProvider implements ModelProvider {
+        final java.util.concurrent.CountDownLatch branchesStarted =
+            new java.util.concurrent.CountDownLatch(2);
+        final java.util.concurrent.atomic.AtomicInteger active =
+            new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger maxActive =
+            new java.util.concurrent.atomic.AtomicInteger();
+
+        @Override public String getId() { return "parallel-test"; }
+        @Override public String getDisplayName() { return "Parallel test provider"; }
+        @Override public boolean isReady() { return true; }
+        @Override public boolean supportsParallelRequests() { return true; }
+
+        @Override public String generate(String systemPrompt, List<ChatTurn> turns,
+                                         CancellationToken cancellation) throws Exception {
+            int current = active.incrementAndGet();
+            maxActive.accumulateAndGet(current, Math::max);
+            try {
+                String input = turns.get(0).getContent();
+                if (systemPrompt.contains("PROJECT MANAGER")) return "plan-output";
+                if (systemPrompt.contains("ANDROID UI/UX DESIGNER")) {
+                    branchesStarted.countDown();
+                    if (!branchesStarted.await(5, java.util.concurrent.TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("UI branch did not overlap Android branch");
+                    }
+                    return "ui-output";
+                }
+                if (systemPrompt.contains("SENIOR ANDROID ENGINEER")) {
+                    branchesStarted.countDown();
+                    if (!branchesStarted.await(2, java.util.concurrent.TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Android branch did not overlap UI branch");
+                    }
+                    return "android-output";
+                }
+                if (systemPrompt.contains("INDEPENDENT CODE REVIEWER")) {
+                    if (!input.contains("ui-output") || !input.contains("android-output")) {
+                        throw new IllegalStateException("review started before both dependencies completed");
+                    }
+                    return "review-output";
+                }
+                return "other-output";
+            } finally {
+                active.decrementAndGet();
+            }
+        }
+    }
+
+    @Test public void runsIndependentRemoteBranchesInParallelAndWaitsForBothDependencies()
+            throws Exception {
+        ParallelProvider provider = new ParallelProvider();
+        AgentTaskGraph graph = new AgentTaskGraph(Arrays.asList(
+            new AgentTaskGraph.Task("plan", AgentRole.PLANNER, Collections.<String>emptyList()),
+            new AgentTaskGraph.Task("ui", AgentRole.UI_DESIGNER, Collections.singletonList("plan")),
+            new AgentTaskGraph.Task("android", AgentRole.ANDROID_DEVELOPER, Collections.singletonList("plan")),
+            new AgentTaskGraph.Task("review", AgentRole.REVIEWER, Arrays.asList("ui", "android"))
+        ));
+
+        AgentOrchestrator.RunResult result = new AgentOrchestrator(provider)
+            .run("Build an app", graph, null, null);
+
+        assertTrue("Independent branches should overlap", provider.maxActive.get() >= 2);
+        assertEquals(Arrays.asList("plan", "ui", "android", "review"), Arrays.asList(
+            result.getOutputs().get(0).getTaskId(),
+            result.getOutputs().get(1).getTaskId(),
+            result.getOutputs().get(2).getTaskId(),
+            result.getOutputs().get(3).getTaskId()
+        ));
+        assertEquals("review-output", result.getOutputs().get(3).getContent());
+    }
+
+    private static class CancellableParallelProvider implements ModelProvider {
+        final java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(2);
+        @Override public String getId() { return "cancellable-parallel"; }
+        @Override public String getDisplayName() { return "Cancellable parallel provider"; }
+        @Override public boolean isReady() { return true; }
+        @Override public boolean supportsParallelRequests() { return true; }
+        @Override public String generate(String systemPrompt, List<ChatTurn> turns,
+                                         CancellationToken cancellation) throws Exception {
+            started.countDown();
+            long deadline = System.nanoTime()
+                + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+            while (!cancellation.isCancellationRequested() && System.nanoTime() < deadline) {
+                Thread.sleep(10);
+            }
+            if (!cancellation.isCancellationRequested()) {
+                throw new IllegalStateException("cancellation token was not propagated");
+            }
+            throw new InterruptedException("cancelled");
+        }
+    }
+
+    @Test public void cancellationStopsParallelAgentBranches() throws Exception {
+        CancellableParallelProvider provider = new CancellableParallelProvider();
+        java.util.concurrent.atomic.AtomicBoolean cancelled =
+            new java.util.concurrent.atomic.AtomicBoolean(false);
+        java.util.concurrent.atomic.AtomicReference<Throwable> failure =
+            new java.util.concurrent.atomic.AtomicReference<>();
+        AgentTaskGraph graph = new AgentTaskGraph(Arrays.asList(
+            new AgentTaskGraph.Task("one", AgentRole.PLANNER, Collections.<String>emptyList()),
+            new AgentTaskGraph.Task("two", AgentRole.UI_DESIGNER, Collections.<String>emptyList())
+        ));
+        Thread runner = new Thread(() -> {
+            try {
+                new AgentOrchestrator(provider).run(
+                    "Cancellation test", graph, () -> cancelled.get(), null
+                );
+            } catch (Throwable error) {
+                failure.set(error);
+            }
+        });
+        runner.setDaemon(true);
+        runner.start();
+        assertTrue(provider.started.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        cancelled.set(true);
+        runner.join(7000);
+        assertTrue("Agent run should stop after cancellation", !runner.isAlive());
+        assertTrue(failure.get() instanceof InterruptedException);
+    }
+
+    private static class SequentialOnlyProvider implements ModelProvider {
+        final java.util.concurrent.atomic.AtomicInteger active =
+            new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.atomic.AtomicInteger maxActive =
+            new java.util.concurrent.atomic.AtomicInteger();
+        @Override public String getId() { return "sequential-only"; }
+        @Override public String getDisplayName() { return "Sequential-only provider"; }
+        @Override public boolean isReady() { return true; }
+        @Override public String generate(String systemPrompt, List<ChatTurn> turns,
+                                         CancellationToken cancellation) throws Exception {
+            int current = active.incrementAndGet();
+            maxActive.accumulateAndGet(current, Math::max);
+            try {
+                Thread.sleep(60);
+                return "ok";
+            } finally {
+                active.decrementAndGet();
+            }
+        }
+    }
+
+    @Test public void keepsProvidersSequentialUnlessTheyOptIn() throws Exception {
+        SequentialOnlyProvider provider = new SequentialOnlyProvider();
+        AgentTaskGraph graph = new AgentTaskGraph(Arrays.asList(
+            new AgentTaskGraph.Task("one", AgentRole.PLANNER, Collections.<String>emptyList()),
+            new AgentTaskGraph.Task("two", AgentRole.UI_DESIGNER, Collections.<String>emptyList())
+        ));
+        new AgentOrchestrator(provider).run("Sequential safety", graph, null, null);
+        assertEquals(1, provider.maxActive.get());
+    }
+
     @Test public void routesSpecialistRolesToSeparateProviders() throws Exception {
         FakeProvider plannerProvider = new FakeProvider();
         FakeProvider reviewerProvider = new FakeProvider();
@@ -176,6 +326,7 @@ public class AgentOrchestratorTest {
         String first = result.getOutputs().get(0).getContent();
         assertTrue(first.length() < 6100);
         assertTrue(first.endsWith("[Agent output truncated to keep downstream context bounded.]"));
+        assertTrue(first.contains("\n[Agent output truncated"));
         assertTrue(provider.userInputs.get(1).length() < 7000);
     }
 

@@ -3,6 +3,7 @@
 import argparse
 import json
 import hashlib
+import platform
 from pathlib import Path
 
 import torch
@@ -13,8 +14,10 @@ from transformers import (
     DataCollatorForSeq2Seq,
     Trainer,
     TrainingArguments,
+    BitsAndBytesConfig,
+    set_seed,
 )
-from peft import LoraConfig, TaskType, get_peft_model
+from peft import LoraConfig, TaskType, get_peft_model, prepare_model_for_kbit_training
 from validate_dataset import validate_datasets
 
 
@@ -54,12 +57,15 @@ def encode_record(record, tokenizer, max_length):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", required=True, help="Hugging Face model ID or local model directory")
+    parser.add_argument("--revision", help="Optional immutable base-model revision/commit")
+    parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--train", type=Path, required=True)
     parser.add_argument("--validation", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--epochs", type=float, default=2.0)
     parser.add_argument("--learning-rate", type=float, default=2e-4)
     parser.add_argument("--max-length", type=int, default=2048)
+    parser.add_argument("--load-in-4bit", action="store_true", help="Use QLoRA 4-bit NF4; requires CUDA and bitsandbytes")
     parser.add_argument("--batch-size", type=int, default=1)
     parser.add_argument("--gradient-accumulation", type=int, default=8)
     parser.add_argument("--lora-r", type=int, default=16)
@@ -87,8 +93,16 @@ def main():
     train_rows, validation_rows, data_errors = validate_datasets(args.train, args.validation)
     if data_errors:
         parser.error("dataset validation failed: " + "; ".join(data_errors))
-    tokenizer = AutoTokenizer.from_pretrained(args.model, use_fast=True)
+    if args.load_in_4bit and not torch.cuda.is_available():
+        parser.error("--load-in-4bit requires a CUDA GPU; CPU 4-bit training is not supported")
+    set_seed(args.seed)
+    model_options = {"revision": args.revision} if args.revision else {}
+    tokenizer = AutoTokenizer.from_pretrained(
+        args.model, use_fast=True, **model_options
+    )
     if tokenizer.pad_token is None:
+        if tokenizer.eos_token is None:
+            raise RuntimeError("Tokenizer has neither pad_token nor eos_token")
         tokenizer.pad_token = tokenizer.eos_token
     if tokenizer.chat_template is None:
         raise RuntimeError("Selected tokenizer has no chat_template; choose an instruct/chat model.")
@@ -103,14 +117,27 @@ def main():
     dtype = torch.bfloat16 if torch.cuda.is_available() and torch.cuda.is_bf16_supported() else (
         torch.float16 if torch.cuda.is_available() else torch.float32
     )
+    load_options = {}
+    if args.load_in_4bit:
+        load_options["quantization_config"] = BitsAndBytesConfig(
+            load_in_4bit=True,
+            bnb_4bit_quant_type="nf4",
+            bnb_4bit_compute_dtype=dtype,
+            bnb_4bit_use_double_quant=True,
+        )
     model = AutoModelForCausalLM.from_pretrained(
         args.model,
         torch_dtype=dtype,
         device_map="auto" if torch.cuda.is_available() else None,
+        **load_options,
+        **model_options,
     )
     model.config.use_cache = False
-    model.gradient_checkpointing_enable()
-    model.enable_input_require_grads()
+    if args.load_in_4bit:
+        model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True)
+    else:
+        model.gradient_checkpointing_enable()
+        model.enable_input_require_grads()
 
     lora = LoraConfig(
         task_type=TaskType.CAUSAL_LM,
@@ -128,6 +155,8 @@ def main():
         output_dir=str(args.output / "checkpoints"),
         num_train_epochs=args.epochs,
         learning_rate=args.learning_rate,
+        seed=args.seed,
+        data_seed=args.seed,
         per_device_train_batch_size=args.batch_size,
         per_device_eval_batch_size=args.batch_size,
         gradient_accumulation_steps=args.gradient_accumulation,
@@ -161,6 +190,17 @@ def main():
         json.dumps(
             {
                 "base_model": args.model,
+                "base_model_revision": args.revision,
+                "seed": args.seed,
+                "python_version": platform.python_version(),
+                "torch_version": str(torch.__version__),
+                "transformers_version": __import__("transformers").__version__,
+                "datasets_version": __import__("datasets").__version__,
+                "peft_version": __import__("peft").__version__,
+                "device_type": "cuda" if torch.cuda.is_available() else "cpu",
+                "device_name": (
+                    torch.cuda.get_device_name(0) if torch.cuda.is_available() else "CPU"
+                ),
                 "train_sha256": hashlib.sha256(args.train.read_bytes()).hexdigest(),
                 "validation_sha256": hashlib.sha256(args.validation.read_bytes()).hexdigest(),
                 "train_records": len(train_rows),
@@ -174,7 +214,8 @@ def main():
                 "lora_alpha": args.lora_alpha,
                 "lora_dropout": args.lora_dropout,
                 "target_modules": args.target_modules,
-                "adapter_type": "LoRA",
+                "adapter_type": "QLoRA" if args.load_in_4bit else "LoRA",
+                "load_in_4bit": args.load_in_4bit,
                 "foundation_model_trained_from_scratch": False,
             },
             indent=2,

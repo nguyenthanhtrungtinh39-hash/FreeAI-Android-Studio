@@ -12,6 +12,9 @@ public interface ModelProvider {
     String getDisplayName();
     boolean isReady();
 
+    /** True only when concurrent generate calls are safe for this provider. */
+    default boolean supportsParallelRequests() { return false; }
+
     String generate(String systemPrompt, List<ChatTurn> conversation,
                     CancellationToken cancellationToken) throws Exception;
 

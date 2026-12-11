@@ -1,11 +1,10 @@
 package com.example.freeai;
 
 import android.content.Context;
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.FileOutputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -20,11 +19,16 @@ import java.util.UUID;
  *
  * This is the file-operation layer only; it does not itself run an AI model.
  */
-public final class WorkspaceFileManager {
+public final class WorkspaceFileManager implements WorkspacePatchApplier.WorkspaceAccess {
+    private static final int MAX_TEXT_READ_BYTES = 2 * 1024 * 1024;
     private final File root;
 
     public WorkspaceFileManager(Context context) {
-        root = new File(context.getFilesDir(), "agent-workspace");
+        this(new File(context.getFilesDir(), "agent-workspace"));
+    }
+
+    WorkspaceFileManager(File workspaceRoot) {
+        root = workspaceRoot;
         if (!root.exists() && !root.mkdirs()) {
             throw new IllegalStateException("Cannot create workspace directory");
         }
@@ -75,13 +79,21 @@ public final class WorkspaceFileManager {
     public synchronized String readText(String relativePath) throws Exception {
         File target = resolve(relativePath);
         if (!target.isFile()) throw new IllegalArgumentException("File not found: " + relativePath);
-        StringBuilder result = new StringBuilder();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
-                new FileInputStream(target), StandardCharsets.UTF_8))) {
-            String line;
-            while ((line = reader.readLine()) != null) result.append(line).append('\n');
+        try (FileInputStream input = new FileInputStream(target);
+             ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[8192];
+            int total = 0;
+            int count;
+            while ((count = input.read(buffer)) != -1) {
+                total += count;
+                if (total > MAX_TEXT_READ_BYTES) {
+                    throw new IllegalArgumentException(
+                        "File exceeds the 2 MiB text-read limit: " + relativePath);
+                }
+                output.write(buffer, 0, count);
+            }
+            return new String(output.toByteArray(), StandardCharsets.UTF_8);
         }
-        return result.toString();
     }
 
     public synchronized boolean delete(String relativePath) throws Exception {

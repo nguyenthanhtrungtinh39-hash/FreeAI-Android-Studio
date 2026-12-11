@@ -64,16 +64,23 @@ public final class ProjectZipImporter {
         return path;
     }
 
-    private static boolean isTextSource(String path) {
+    public static boolean isTextSource(String path) {
         String lower = path.toLowerCase(Locale.ROOT);
         // Do not import common local credentials or signing material into the agent workspace.
         String[] sensitive = {".env", "secret", "credential", "password", "keystore", "signing",
             "local.properties", "gradle.properties", "google-services.json", ".npmrc", ".netrc",
-            ".pem", ".p12", ".pfx", ".jks", ".key"};
+            ".pem", ".p12", ".pfx", ".jks", ".key", ".crt", ".cer", ".der", ".p8",
+            ".mobileprovision", ".ssh", "id_rsa", "id_ed25519", "authorized_keys",
+            "known_hosts", "private_key", "service-account", "service_account",
+            "firebase-adminsdk", "client_secret", "api_key", "apikey"};
         for (String marker : sensitive) if (lower.contains(marker)) return false;
-        String[] extensions = {".java", ".kt", ".xml", ".gradle", ".kts", ".properties",
+        if (lower.equals("dockerfile") || lower.endsWith("/dockerfile")
+            || lower.equals("makefile") || lower.endsWith("/makefile")) return true;
+        String[] extensions = {".java", ".kt", ".kts", ".xml", ".gradle", ".properties",
             ".json", ".md", ".txt", ".yml", ".yaml", ".pro", ".toml", ".sh", ".py",
-            ".js", ".ts", ".css", ".html", ".sql", ".c", ".cc", ".cpp", ".h", ".hpp"};
+            ".js", ".jsx", ".ts", ".tsx", ".css", ".html", ".sql", ".c", ".cc", ".cpp",
+            ".h", ".hpp", ".go", ".rs", ".swift", ".dart", ".rb", ".php", ".cs",
+            ".scala", ".vue", ".svelte", ".proto", ".graphql"};
         for (String ext : extensions) if (lower.endsWith(ext)) return true;
         return false;
     }
