@@ -41,7 +41,7 @@ The benchmark validator checks JSONL syntax, unique IDs/prompts, categories, and
 
 ## Train a LoRA adapter
 
-Choose a base model whose license and hardware requirements you have checked. For a small public model:
+Choose a base model whose license and hardware requirements you have checked. For the first substantial PYZ adapter experiment, use the Qwen3 8B Base checkpoint with QLoRA (4-bit NF4) on a compatible CUDA GPU:
 
 ```bash
 python training/train_lora.py \
@@ -57,7 +57,7 @@ python training/train_lora.py \
 For reproducible base-model loading, add `--revision` with an immutable Hugging Face commit SHA. The runner records the base revision, seed, package versions, device, dataset hashes, and LoRA configuration in `training-metadata.json`.
 ```
 
-The model name above is an example, not a claim that it is the best model or has been downloaded. Training cost and feasible batch size depend on available GPU memory. Start with a short smoke run before scaling.
+Qwen3-8B-Base is an 8.2B-parameter pretrained causal LM under Apache-2.0. QLoRA 4-bit reduces training memory but still requires a compatible CUDA GPU; it does not make training free or guarantee that a free Colab GPU will be available. The checked-in 12/3 dataset is only a pipeline smoke test, not enough to create a capable assistant. Verify the exact model card/license and hardware before a real run.
 
 ## Evaluate
 
