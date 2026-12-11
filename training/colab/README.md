@@ -2,7 +2,7 @@
 
 Notebook huấn luyện LoRA thử nghiệm nằm tại:
 
-- [Mở notebook trong Google Colab](https://colab.research.google.com/github/nguyenthanhtrungtinh39-hash/FreeAI-Android-Studio/blob/feature/modal-gpu-inference/training/colab/PYZ_LoRA_Colab.ipynb)
+- [Mở notebook trong Google Colab](https://colab.research.google.com/github/nguyenthanhtrungtinh39-hash/FreeAI-Android-Studio/blob/feature/pyz-tool-runtime-v1/training/colab/PYZ_LoRA_Colab.ipynb)
 - [Xem file notebook trên GitHub](https://github.com/nguyenthanhtrungtinh39-hash/FreeAI-Android-Studio/blob/feature/modal-gpu-inference/training/colab/PYZ_LoRA_Colab.ipynb)
 
 ## Cách chạy
@@ -15,8 +15,8 @@ Notebook huấn luyện LoRA thử nghiệm nằm tại:
 
 ## Cấu hình và giới hạn
 
-- Model mặc định: `Qwen/Qwen2.5-Coder-0.5B-Instruct`.
-- Chế độ: LoRA SFT, một epoch smoke-test, context 1024.
+- Model mặc định: `Qwen/Qwen3-8B-Base` with QLoRA 4-bit NF4.
+- Chế độ: QLoRA SFT, một epoch smoke-test, context 1024; yêu cầu CUDA GPU tương thích.
 - Dataset hiện tại: 12 mẫu train, 3 validation, benchmark 30 tác vụ.
 - Notebook không tự push adapter lên GitHub và không yêu cầu GitHub token.
 - Notebook không huấn luyện foundation model từ đầu; nó chỉ tạo adapter cho model nền đã chọn.
