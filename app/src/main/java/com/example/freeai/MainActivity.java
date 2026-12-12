@@ -29,6 +29,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private final ExecutorService aiExecutor=Executors.newSingleThreadExecutor();
     private String activeTab="Chat", mode="Code", attachedName="";
+    private String attachedText="";
 
     int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     GradientDrawable shape(int color,int radius,int stroke){
@@ -629,7 +630,8 @@ public class MainActivity extends Activity {
     }
     String buildPrompt(String user,String priorHistory){
         String context="Bạn là trợ lý coding trong PyzAgent. Làm rõ yêu cầu, không bịa việc đã thực hiện. Ưu tiên Android Java minSdk 24. Khi đề xuất sửa code, nêu file, patch và cách kiểm thử.\nChế độ: "+mode+"\nDự án: "+prefs.getString("project","Untitled project")+"\n";
-        if(!attachedName.isEmpty())context+="Tệp người dùng đã chọn: "+attachedName+" (hiện app mới ghi nhận tên tệp, chưa trích xuất nội dung).\n";
+        if(!attachedName.isEmpty())context+="Tệp người dùng đã chọn: "+attachedName+"\\n";
+        if(!attachedText.isEmpty())context+="NỘI DUNG TỆP ĐÍNH KÈM (đã giới hạn kích thước):\\n"+attachedText+"\\n";
         if("Plan".equals(mode))context+="Lập kế hoạch theo từng bước, kiến trúc, rủi ro và tiêu chí nghiệm thu.\n";
         else if("Code".equals(mode))context+="Hãy đóng vai coding agent: phân tích, nêu file cần thay đổi, cung cấp patch đầy đủ và test.\n";
         if(priorHistory!=null&&!priorHistory.trim().isEmpty()){
@@ -686,7 +688,28 @@ public class MainActivity extends Activity {
             Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(SecurityException ignored){}
             if(request==42){importModel(u);return;}
             if(request==43){importProjectZip(u);return;}
-            if(request==41){attachedName=getDisplayName(u);toast("Đã chọn tệp: "+attachedName);showApp();}
+            if(request==41){
+                final String selectedName=getDisplayName(u);
+                attachedName=selectedName;
+                attachedText="";
+                toast("Đang đọc tệp: "+selectedName);
+                aiExecutor.execute(()->{
+                    try{
+                        String content=AttachmentTextReader.readText(this,u,selectedName);
+                        runOnUiThread(()->{
+                            attachedText=content;
+                            toast("Đã đính kèm nội dung văn bản: "+selectedName);
+                            showApp();
+                        });
+                    }catch(Exception error){
+                        runOnUiThread(()->{
+                            attachedText="";
+                            toast("Đã chọn tên tệp nhưng không thể đọc nội dung: "+error.getMessage());
+                            showApp();
+                        });
+                    }
+                });
+            }
         }
     }
 }
