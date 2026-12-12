@@ -259,7 +259,7 @@ public class MainActivity extends Activity {
     }
 
     void runEvolutionReview(){
-        if(prefs.getString("remote_endpoint","").trim().isEmpty()&&!LocalLlmBridge.isLoaded()){toast("Hãy kết nối một provider trong Models → Free AI API Hub");return;}
+        if(prefs.getString("remote_endpoint","").trim().isEmpty()&&!LocalLlmBridge.isLoaded()){toast("Chọn Google Gemini trong Models hoặc nạp GGUF offline.");return;}
         toast("Pyz Evolution đang rà soát workspace…");
         aiExecutor.execute(()->{
             try{
@@ -540,6 +540,34 @@ public class MainActivity extends Activity {
 
     void buildModels(){
         heading("AI Providers & Runtime","Mặc định dùng Free AI API. GGUF chỉ là tùy chọn chạy offline.");
+        LinearLayout gemini=panel();
+        gemini.addView(text("GOOGLE GEMINI · MẶC ĐỊNH",15,FG,true));space(gemini,6);
+        gemini.addView(text("Dùng đúng Gemini generateContent API. API key được lưu mã hóa bằng Android Keystore; không nhúng vào mã nguồn hoặc APK.",11,MUTED,false));space(gemini,8);
+        EditText geminiKey=edit("Dán API key mới từ Google AI Studio",1);
+        geminiKey.setSingleLine(true);
+        geminiKey.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        gemini.addView(geminiKey);space(gemini,7);
+        String currentEndpoint=prefs.getString("remote_endpoint","");
+        gemini.addView(text(currentEndpoint.contains("generativelanguage.googleapis.com")
+            ?"Gemini đang được chọn làm backend mặc định."
+            :"Gemini chưa được chọn làm backend mặc định.",11,MUTED,false));space(gemini,8);
+        Button useGemini=button("Lưu key và dùng Gemini mặc định",true);
+        useGemini.setOnClickListener(v->{
+            String key=geminiKey.getText().toString().trim();
+            if(key.isEmpty()){toast("Nhập API key Gemini mới trước khi lưu");return;}
+            try{
+                SecureTokenStore.save(this,key);
+                prefs.edit()
+                    .putString("remote_endpoint","https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent")
+                    .putString("remote_model","gemini-flash-latest")
+                    .putString("active_provider_name","Google Gemini").apply();
+                toast("Đã chọn Gemini làm AI mặc định");
+                showApp();
+            }catch(Exception error){toast("Không lưu được API key: "+error.getMessage());}
+        });
+        gemini.addView(useGemini);
+        content.addView(gemini);space(content,12);
+
         LinearLayout hub=panel();
         hub.addView(text("FREE AI API HUB",15,FG,true));space(hub,6);
         hub.addView(text("Danh mục 83 nhà cung cấp có API tương thích OpenAI, trích xuất từ awesome-free-ai-apis. Bạn tự đăng ký và nhập API key của chính mình; token được mã hóa bằng Android Keystore.",11,MUTED,false));space(hub,9);
@@ -796,7 +824,7 @@ public class MainActivity extends Activity {
         if(endpoint.isEmpty()){
             String path=prefs.getString("local_model_path","");
             if(path.isEmpty()||!new File(path).isFile()||!LocalLlmBridge.isLoaded()){
-                toast("Chưa có AI provider. Mở Models → Free AI API Hub để kết nối; không cần tải GGUF.");return;
+                toast("Chưa cấu hình AI. Mở Models và lưu API key Google Gemini mới, hoặc nạp GGUF offline.");return;
             }
         }
         String history=prefs.getString("chat_history","");
