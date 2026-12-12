@@ -10,6 +10,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.view.Gravity;
 import android.text.InputType;
+import android.text.TextWatcher;
+import android.text.Editable;
 import android.view.View;
 import android.widget.*;
 import java.io.*;
@@ -29,6 +31,7 @@ public class MainActivity extends Activity {
     private TextView status;
     private final ExecutorService aiExecutor=Executors.newSingleThreadExecutor();
     private String activeTab="Chat", mode="Code", attachedName="";
+    private String attachedText="";
 
     int dp(float n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     GradientDrawable shape(int color,int radius,int stroke){
@@ -415,8 +418,99 @@ public class MainActivity extends Activity {
         }));
         dialog.show();
     }
+    void showFreeProviderCatalog(){
+        try{
+            org.json.JSONArray providers=ProviderCatalog.loadOpenAiCompatible(this);
+            ArrayList<String> labels=new ArrayList<>();
+            Map<String,org.json.JSONObject> byLabel=new LinkedHashMap<>();
+            for(int i=0;i<providers.length();i++){
+                org.json.JSONObject item=providers.getJSONObject(i);
+                String name=item.optString("name","Unnamed provider");
+                String tier=item.optString("tier","free");
+                String suffix=item.optBoolean("card")?" · cần thẻ":(item.optBoolean("phone")?" · cần xác minh điện thoại":" · không cần thẻ");
+                String label=name+" · "+tier+suffix;
+                labels.add(label);byLabel.put(label,item);
+            }
+            LinearLayout layout=col();
+            EditText search=edit("Tìm nhà cung cấp...",1);
+            search.setSingleLine(true);layout.addView(search);
+            ListView list=new ListView(this);
+            ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_list_item_1,labels);
+            list.setAdapter(adapter);
+            layout.addView(list,new LinearLayout.LayoutParams(-1,dp(390)));
+            AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Free AI API · "+labels.size()+" nhà cung cấp")
+                .setView(layout).setNegativeButton("Đóng",null).create();
+            list.setOnItemClickListener((parent,view,position,id)->{
+                String label=adapter.getItem(position);
+                org.json.JSONObject selected=byLabel.get(label);
+                dialog.dismiss();
+                if(selected!=null)showProviderSetup(selected);
+            });
+            search.addTextChangedListener(new TextWatcher(){
+                @Override public void beforeTextChanged(CharSequence value,int start,int count,int after){}
+                @Override public void onTextChanged(CharSequence value,int start,int before,int count){adapter.getFilter().filter(value);}
+                @Override public void afterTextChanged(Editable value){}
+            });
+            dialog.show();
+        }catch(Exception error){toast("Không tải được danh mục provider: "+error.getMessage());}
+    }
+
+    void showProviderSetup(org.json.JSONObject provider){
+        String name=provider.optString("name","AI Provider");
+        String base=provider.optString("base_url","");
+        String endpoint=base.replaceAll("/+$","")+"/chat/completions";
+        String providerId=provider.optString("id","provider");
+        String detailsUrl="https://github.com/RitOnchain/awesome-free-ai-apis/blob/main/providers/"+providerId+".md";
+        LinearLayout fields=col();
+        fields.addView(text("Miễn phí: "+provider.optString("tier","unknown")+" · Cập nhật dữ liệu: "+provider.optString("verified","không rõ"),11,ACCENT,false));space(fields,5);
+        fields.addView(text("Giới hạn: "+provider.optString("rate_limit","Không công bố")+"\nQuota: "+provider.optString("quota","Không công bố")+"\nĐăng ký: "+provider.optString("signup","Kiểm tra trang nhà cung cấp"),11,MUTED,false));space(fields,8);
+        EditText endpointInput=edit("HTTPS endpoint /v1/chat/completions",2);
+        endpointInput.setText(endpoint);fields.addView(endpointInput);space(fields,6);
+        EditText modelInput=edit("Model ID (xem trang hướng dẫn provider)",1);
+        fields.addView(modelInput);space(fields,6);
+        EditText keyInput=edit("API key của chính bạn (có thể để trống nếu provider cho phép)",1);
+        keyInput.setSingleLine(true);
+        keyInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        fields.addView(keyInput);space(fields,5);
+        fields.addView(text("Model ID không được liệt kê trong snapshot tổng hợp; hãy xem hướng dẫn provider. Endpoint có {account_id} hoặc placeholder phải được thay bằng thông tin tài khoản của bạn. Không nhập API key vào nơi công khai.",10,MUTED,false));
+        AlertDialog dialog=new AlertDialog.Builder(this).setTitle("Kết nối "+name).setView(fields)
+            .setNegativeButton("Hủy",null)
+            .setNeutralButton("Mở trang đăng ký",(d,w)->{
+                String url=provider.optString("key_url",provider.optString("website",""));
+                if(url.startsWith("https://"))try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("Không mở được trang provider");}
+            })
+            .setPositiveButton("Lưu và dùng",null).create();
+        dialog.setOnShowListener(v->dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(w->{
+            String chosenEndpoint=endpointInput.getText().toString().trim();
+            String model=modelInput.getText().toString().trim();
+            String key=keyInput.getText().toString().trim();
+            if(!chosenEndpoint.startsWith("https://")){toast("Endpoint phải dùng HTTPS");return;}
+            if(chosenEndpoint.contains("{")||chosenEndpoint.contains("}")){toast("Hãy thay placeholder trong endpoint bằng thông tin tài khoản của bạn");return;}
+            if(model.isEmpty()){toast("Nhập Model ID theo tài liệu provider");return;}
+            try{
+                if(!key.isEmpty())SecureTokenStore.save(this,key);
+                else SecureTokenStore.clear(this);
+                prefs.edit().putString("remote_endpoint",chosenEndpoint)
+                    .putString("remote_model",model)
+                    .putString("active_provider_name",name)
+                    .putString("active_provider_id",providerId).apply();
+                dialog.dismiss();
+                toast("Đã cấu hình "+name+"; hãy kiểm tra kết nối trong phần server");
+                showApp();
+            }catch(Exception error){toast("Không lưu được cấu hình an toàn: "+error.getMessage());}
+        }));
+        dialog.show();
+    }
+
     void buildModels(){
         heading("Model & Runtime","Chọn GGUF offline hoặc máy chủ PYZ tự quản lý.");
+        LinearLayout hub=panel();
+        hub.addView(text("FREE AI API HUB",15,FG,true));space(hub,6);
+        hub.addView(text("Danh mục 83 nhà cung cấp có API tương thích OpenAI, trích xuất từ awesome-free-ai-apis. Bạn tự đăng ký và nhập API key của chính mình; token được mã hóa bằng Android Keystore.",11,MUTED,false));space(hub,9);
+        Button browseProviders=button("Khám phá nhà cung cấp API miễn phí",true);
+        browseProviders.setOnClickListener(v->showFreeProviderCatalog());
+        hub.addView(browseProviders);
+        content.addView(hub);space(content,12);
         LinearLayout p=panel();p.addView(text("MODEL GGUF · OFFLINE",15,FG,true));space(p,7);
         String path=prefs.getString("local_model_path","");
         File current=path.isEmpty()?null:new File(path);
@@ -629,7 +723,8 @@ public class MainActivity extends Activity {
     }
     String buildPrompt(String user,String priorHistory){
         String context="Bạn là trợ lý coding trong PyzAgent. Làm rõ yêu cầu, không bịa việc đã thực hiện. Ưu tiên Android Java minSdk 24. Khi đề xuất sửa code, nêu file, patch và cách kiểm thử.\nChế độ: "+mode+"\nDự án: "+prefs.getString("project","Untitled project")+"\n";
-        if(!attachedName.isEmpty())context+="Tệp người dùng đã chọn: "+attachedName+" (hiện app mới ghi nhận tên tệp, chưa trích xuất nội dung).\n";
+        if(!attachedName.isEmpty())context+="Tệp người dùng đã chọn: "+attachedName+"\n";
+        if(!attachedText.isEmpty())context+="NỘI DUNG TỆP ĐÍNH KÈM (đã giới hạn kích thước):\\n"+attachedText+"\n";
         if("Plan".equals(mode))context+="Lập kế hoạch theo từng bước, kiến trúc, rủi ro và tiêu chí nghiệm thu.\n";
         else if("Code".equals(mode))context+="Hãy đóng vai coding agent: phân tích, nêu file cần thay đổi, cung cấp patch đầy đủ và test.\n";
         if(priorHistory!=null&&!priorHistory.trim().isEmpty()){
@@ -686,7 +781,28 @@ public class MainActivity extends Activity {
             Uri u=data.getData();try{getContentResolver().takePersistableUriPermission(u,Intent.FLAG_GRANT_READ_URI_PERMISSION);}catch(SecurityException ignored){}
             if(request==42){importModel(u);return;}
             if(request==43){importProjectZip(u);return;}
-            if(request==41){attachedName=getDisplayName(u);toast("Đã chọn tệp: "+attachedName);showApp();}
+            if(request==41){
+                final String selectedName=getDisplayName(u);
+                attachedName=selectedName;
+                attachedText="";
+                toast("Đang đọc tệp: "+selectedName);
+                aiExecutor.execute(()->{
+                    try{
+                        String content=AttachmentTextReader.readText(this,u,selectedName);
+                        runOnUiThread(()->{
+                            attachedText=content;
+                            toast("Đã đính kèm nội dung văn bản: "+selectedName);
+                            showApp();
+                        });
+                    }catch(Exception error){
+                        runOnUiThread(()->{
+                            attachedText="";
+                            toast("Đã chọn tên tệp nhưng không thể đọc nội dung: "+error.getMessage());
+                            showApp();
+                        });
+                    }
+                });
+            }
         }
     }
 }
