@@ -74,7 +74,7 @@ public class MainActivity extends Activity {
         topBar.addView(mark,lp(34,34));
         LinearLayout brand=col();
         brand.addView(text("PyzAgent",16,FG,true));
-        brand.addView(text(!prefs.getString("remote_endpoint","").isEmpty()?"PYZ Self-hosted":"Local GGUF · Offline",10,MUTED,false));
+        brand.addView(text(!prefs.getString("remote_endpoint","").isEmpty()?"API · "+prefs.getString("active_provider_name","Connected"):"API-first · chọn provider",10,MUTED,false));
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);
         bp.leftMargin=dp(10);topBar.addView(brand,bp);
         TextView menu=pill("⋯",FG);
@@ -223,7 +223,7 @@ public class MainActivity extends Activity {
     }
 
     void runEvolutionReview(){
-        if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model GGUF trước");return;}
+        if(prefs.getString("remote_endpoint","").trim().isEmpty()&&!LocalLlmBridge.isLoaded()){toast("Hãy kết nối một provider trong Models → Free AI API Hub");return;}
         toast("Pyz Evolution đang rà soát workspace…");
         aiExecutor.execute(()->{
             try{
@@ -236,7 +236,7 @@ public class MainActivity extends Activity {
                 for(int i=0;i<limit;i++)inventory.append("- ").append(paths.get(i)).append("\n");
                 if(paths.isEmpty())inventory.append("(Workspace chưa có tệp; chỉ có thể đánh giá kiến trúc ứng dụng hiện tại ở mức khái quát.)");
                 String system="Bạn là Pyz Evolution Architect. Đánh giá trung thực, không tuyên bố đã sửa hoặc kiểm thử thứ chưa thực hiện. Tạo báo cáo tiếng Việt gồm: điểm mạnh, rủi ro, 5 cải tiến ưu tiên, đề xuất phiên bản kế tiếp, file dự kiến thay đổi, test bắt buộc, tiêu chí rollback. Ưu tiên offline, Android, bảo mật và không API key. Không đề xuất tự phát hành hoặc tự ghi đè mã nguồn.";
-                String report=LocalLlmBridge.generateWithSystemPrompt(system,
+                String report=generateWithConfiguredBackend(system,
                     "Hãy đánh giá phiên bản PyzAgent hiện tại và đề xuất một vòng nâng cấp an toàn.\n"+inventory.toString());
                 runOnUiThread(()->{
                     TextView body=text(report,13,FG,false);body.setPadding(dp(12),dp(10),dp(12),dp(10));body.setLineSpacing(dp(3),1f);
@@ -281,7 +281,7 @@ public class MainActivity extends Activity {
         boolean hasLocalFallback=defaultEndpoint.isEmpty()
             && roleOverrides.size()<AgentRole.values().length;
         if(hasLocalFallback&&!LocalLlmBridge.isLoaded()){
-            toast("Nạp GGUF hoặc cấu hình server mặc định cho các vai trò chưa có server riêng");return;
+            toast("Hãy kết nối Free AI API trong Models trước khi chạy Agent Pipeline; GGUF chỉ là tùy chọn offline.");return;
         }
         String brief=prefs.getString("last_user_request","");
         if(brief.trim().isEmpty()){toast("Hãy gửi yêu cầu đầu tiên trong Chat");return;}
@@ -374,7 +374,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast("Không mở được tệp: "+e.getMessage());}
     }
     void showAiEditDialog(String path,String source){
-        if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model local trong Models trước");return;}
+        if(prefs.getString("remote_endpoint","").trim().isEmpty()&&!LocalLlmBridge.isLoaded()){toast("Hãy kết nối Free AI API trong Models trước; GGUF chỉ là tùy chọn offline.");return;}
         if(source.length()>24000){toast("Tệp quá dài cho một lần sửa. Hãy chọn tệp nhỏ hơn.");return;}
         EditText request=edit("Mô tả thay đổi muốn AI thực hiện",4);
         new AlertDialog.Builder(this).setTitle("Yêu cầu AI sửa: "+path).setMessage("AI sẽ tạo bản đề xuất. Tệp gốc không bị thay đổi cho đến khi bạn xác nhận lưu.")
@@ -387,7 +387,7 @@ public class MainActivity extends Activity {
                     try{
                         String system="Bạn là kỹ sư phần mềm. Trả về TOÀN BỘ nội dung tệp đã sửa, không dùng markdown fence, không giải thích bên ngoài. Giữ nguyên các phần không liên quan. Nếu thiếu thông tin, không tự bịa API.";
                         String prompt="Đường dẫn: "+path+"\nYÊU CẦU SỬA:\n"+instruction+"\n\nNỘI DUNG TỆP HIỆN TẠI:\n"+source;
-                        String proposal=stripCodeFence(LocalLlmBridge.generateWithSystemPrompt(system,prompt));
+                        String proposal=stripCodeFence(generateWithConfiguredBackend(system,prompt));
                         runOnUiThread(()->showPatchPreview(path,source,proposal));
                     }catch(Throwable e){runOnUiThread(()->toast("AI sửa tệp lỗi: "+e.getMessage()));}
                 });
@@ -503,7 +503,7 @@ public class MainActivity extends Activity {
     }
 
     void buildModels(){
-        heading("Model & Runtime","Chọn GGUF offline hoặc máy chủ PYZ tự quản lý.");
+        heading("AI Providers & Runtime","Mặc định dùng Free AI API. GGUF chỉ là tùy chọn chạy offline.");
         LinearLayout hub=panel();
         hub.addView(text("FREE AI API HUB",15,FG,true));space(hub,6);
         hub.addView(text("Danh mục 83 nhà cung cấp có API tương thích OpenAI, trích xuất từ awesome-free-ai-apis. Bạn tự đăng ký và nhập API key của chính mình; token được mã hóa bằng Android Keystore.",11,MUTED,false));space(hub,9);
@@ -721,6 +721,20 @@ public class MainActivity extends Activity {
             catch(Throwable e){runOnUiThread(()->toast("Nạp model thất bại: "+e.getMessage()));}
         });
     }
+    /** Uses the configured remote API first; local GGUF is only an explicit offline fallback. */
+    String generateWithConfiguredBackend(String systemPrompt,String userPrompt) throws Exception {
+        String endpoint=prefs.getString("remote_endpoint","").trim();
+        if(!endpoint.isEmpty()){
+            String token=SecureTokenStore.read(this);
+            String model=prefs.getString("remote_model","pyz");
+            ModelProvider provider=ModelProviderFactory.create(endpoint,model,token);
+            return provider.generate(systemPrompt,
+                Collections.singletonList(new ChatTurn(ChatTurn.Role.USER,userPrompt)),null);
+        }
+        if(LocalLlmBridge.isLoaded())return LocalLlmBridge.generateWithSystemPrompt(systemPrompt,userPrompt);
+        throw new IllegalStateException("Chưa kết nối Free AI API. Mở Models → Free AI API Hub để cấu hình.");
+    }
+
     String buildPrompt(String user,String priorHistory){
         String context="Bạn là trợ lý coding trong PyzAgent. Làm rõ yêu cầu, không bịa việc đã thực hiện. Ưu tiên Android Java minSdk 24. Khi đề xuất sửa code, nêu file, patch và cách kiểm thử.\nChế độ: "+mode+"\nDự án: "+prefs.getString("project","Untitled project")+"\n";
         if(!attachedName.isEmpty())context+="Tệp người dùng đã chọn: "+attachedName+"\n";
@@ -745,8 +759,9 @@ public class MainActivity extends Activity {
         }catch(Exception error){toast("Không đọc được token máy chủ: "+error.getMessage());return;}
         if(endpoint.isEmpty()){
             String path=prefs.getString("local_model_path","");
-            if(path.isEmpty()||!new File(path).isFile()){toast("Hãy nhập GGUF hoặc cấu hình server trong Models");return;}
-            if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model GGUF trong Models trước");return;}
+            if(path.isEmpty()||!new File(path).isFile()||!LocalLlmBridge.isLoaded()){
+                toast("Chưa có AI provider. Mở Models → Free AI API Hub để kết nối; không cần tải GGUF.");return;
+            }
         }
         String history=prefs.getString("chat_history","");
         String priorHistory=history;
