@@ -63,53 +63,62 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("pyzagent",MODE_PRIVATE);showApp();}
     void showApp(){
         root=col();
-        root.setBackgroundColor(Color.rgb(10,13,18));
-        root.setPadding(dp(12),dp(8),dp(12),dp(6));
+        root.setBackgroundColor(Color.rgb(18,18,18));
+        root.setPadding(dp(14),dp(8),dp(14),dp(8));
 
         topBar=row();
-        topBar.setPadding(dp(5),dp(5),dp(5),dp(10));
-        ImageView mark=new ImageView(this);
-        mark.setImageResource(R.drawable.pyz_launcher);
-        mark.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        topBar.addView(mark,lp(34,34));
+        topBar.setPadding(dp(0),dp(5),dp(0),dp(10));
+        TextView menu=text("☰",23,FG,false);
+        menu.setGravity(Gravity.CENTER);
+        menu.setBackground(shape(Color.rgb(38,38,38),14,Color.TRANSPARENT));
+        topBar.addView(menu,lp(42,42));
+        menu.setOnClickListener(v->showNavigationMenu());
+
         LinearLayout brand=col();
-        brand.addView(text("PyzAgent",16,FG,true));
-        brand.addView(text(!prefs.getString("remote_endpoint","").isEmpty()?"API · "+prefs.getString("active_provider_name","Connected"):"API-first · chọn provider",10,MUTED,false));
+        brand.setPadding(dp(10),0,0,0);
+        brand.addView(text("PyzAgent",17,FG,true));
+        String providerStatus=!prefs.getString("remote_endpoint","").trim().isEmpty()
+            ?"● API · "+prefs.getString("active_provider_name","Connected")
+            :"○ Chưa kết nối AI";
+        brand.addView(text(providerStatus,10,MUTED,false));
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);
-        bp.leftMargin=dp(10);topBar.addView(brand,bp);
-        TextView menu=pill("⋯",FG);
-        menu.setOnClickListener(v->{activeTab="Models";showApp();});
-        topBar.addView(menu);
+        topBar.addView(brand,bp);
+
+        TextView fresh=text("＋",27,FG,false);
+        fresh.setGravity(Gravity.CENTER);
+        fresh.setBackground(shape(Color.rgb(38,38,38),14,Color.TRANSPARENT));
+        topBar.addView(fresh,lp(42,42));
+        fresh.setOnClickListener(v->{
+            prefs.edit().putString("chat_history","").putString("last_user_request","").apply();
+            activeTab="Chat";showApp();
+        });
         root.addView(topBar);
 
         content=col();
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(content);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
         buildTab();
-
-        LinearLayout nav=row();
-        nav.setPadding(dp(4),dp(4),dp(4),dp(4));
-        nav.setBackground(shape(Color.rgb(19,24,33),22,Color.rgb(48,57,70)));
-        String[] tabs={"Chat","Agents","Files","Models"};
-        String[] icons={"◉","✦","▤","⚙"};
-        for(int i=0;i<tabs.length;i++){
-            final String tab=tabs[i];
-            LinearLayout item=col();item.setGravity(Gravity.CENTER);
-            TextView icon=text(icons[i],16,activeTab.equals(tab)?ACCENT:MUTED,true);
-            TextView label=text(tab,10,activeTab.equals(tab)?FG:MUTED,true);
-            item.addView(icon);item.addView(label);
-            item.setPadding(dp(4),dp(6),dp(4),dp(6));
-            item.setOnClickListener(v->{activeTab=tab;showApp();});
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
-            nav.addView(item,p);
-        }
-        space(root,5);
-        root.addView(nav);
         setContentView(root);
+    }
+    void showNavigationMenu(){
+        String[] items={"Chat mới","Chat","Agent team","Workspace & Files","Models & API"};
+        new AlertDialog.Builder(this)
+            .setTitle("PyzAgent")
+            .setItems(items,(dialog,which)->{
+                if(which==0){
+                    prefs.edit().putString("chat_history","").putString("last_user_request","").apply();
+                    activeTab="Chat";
+                }else if(which==1)activeTab="Chat";
+                else if(which==2)activeTab="Agents";
+                else if(which==3)activeTab="Files";
+                else activeTab="Models";
+                showApp();
+            }).show();
     }
     void heading(String title,String sub){
         content.addView(text(title,25,FG,true));space(content,5);
@@ -125,71 +134,97 @@ public class MainActivity extends Activity {
         else buildModels();
     }
     void buildChat(){
-        LinearLayout intro=col();
-        intro.setPadding(dp(8),dp(12),dp(8),dp(8));
-        intro.setGravity(Gravity.CENTER_HORIZONTAL);
-        if(prefs.getString("chat_history","").isEmpty()){
+        String history=prefs.getString("chat_history","");
+        if(history.trim().isEmpty()){
+            LinearLayout welcome=col();
+            welcome.setGravity(Gravity.CENTER);
+            welcome.setPadding(dp(12),dp(42),dp(12),dp(20));
             ImageView avatar=new ImageView(this);
             avatar.setImageResource(R.drawable.pyz_launcher);
             avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            intro.addView(avatar,lp(58,58));
-            space(intro,12);
-            intro.addView(text("Ở đây để giúp bạn.",22,FG,true));
-            space(intro,5);
-            intro.addView(text("Hỏi bất cứ điều gì hoặc bắt đầu viết code.",12,MUTED,false));
-        }else{
-            LinearLayout modeRow=row();
-            TextView modeLabel=pill("Chế độ: "+mode+"  ▾",ACCENT);
-            modeLabel.setOnClickListener(v->{
-                String[] options={"Ask","Code","Plan"};
-                new AlertDialog.Builder(this).setTitle("Chọn chế độ")
-                    .setItems(options,(dialog,which)->{mode=options[which];showApp();}).show();
-            });
-            modeRow.addView(modeLabel);
-            intro.addView(modeRow);
-        }
-        content.addView(intro);
+            welcome.addView(avatar,lp(62,62));
+            space(welcome,18);
+            welcome.addView(text("Chào bạn, mình là PyzAgent",23,FG,true));
+            space(welcome,8);
+            TextView subtitle=text("Bạn muốn làm gì hôm nay?",14,MUTED,false);
+            subtitle.setGravity(Gravity.CENTER);
+            welcome.addView(subtitle);
+            space(welcome,24);
 
-        String history=prefs.getString("chat_history","");
-        if(!history.isEmpty()){
-            String[] blocks=history.split("\\n\\n");
+            String[][] prompts={
+                {"✦  Giải thích một chủ đề","Giải thích cho tôi một chủ đề theo cách dễ hiểu."},
+                {"⌘  Viết hoặc sửa code","Giúp tôi viết hoặc sửa code. Hãy hướng dẫn từng bước."},
+                {"▤  Lên kế hoạch","Lập kế hoạch chi tiết cho dự án của tôi."}
+            };
+            for(String[] item:prompts){
+                TextView suggestion=text(item[0],13,FG,true);
+                suggestion.setPadding(dp(15),dp(14),dp(15),dp(14));
+                suggestion.setBackground(shape(Color.rgb(38,38,38),16,Color.rgb(60,60,60)));
+                LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+                p.bottomMargin=dp(9);
+                welcome.addView(suggestion,p);
+                suggestion.setOnClickListener(v->{composer.setText(item[1]);composer.setSelection(composer.length());});
+            }
+            content.addView(welcome,new LinearLayout.LayoutParams(-1,0,1));
+        }else{
+            content.setPadding(dp(3),dp(12),dp(3),dp(16));
+            String[] blocks=history.split("\\n\\n(?=(?:YOU\\s*·|PYZAGENT\\s*·|=== PYZAGENT PIPELINE))");
             for(String block:blocks){
                 if(block.trim().isEmpty())continue;
-                boolean user=block.startsWith("YOU")||block.startsWith("YOU  ·");
-                LinearLayout bubble=col();
-                bubble.setPadding(dp(13),dp(10),dp(13),dp(10));
-                bubble.setBackground(shape(user?Color.rgb(35,43,55):Color.rgb(10,13,18),18,
-                    user?Color.rgb(52,64,80):Color.TRANSPARENT));
-                TextView body=text(block.replaceFirst("^(YOU\\s*·\\s*|PYZAGENT\\s*·\\s*LOCAL\\s*)",""),14,FG,false);
-                body.setLineSpacing(dp(3),1f);
-                bubble.addView(body);
-                LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(
-                    user?dp(300):-1,-2);
-                bp.gravity=user?Gravity.RIGHT:Gravity.LEFT;
-                bp.leftMargin=user?dp(36):dp(2);
-                bp.rightMargin=user?dp(2):dp(28);
-                bp.bottomMargin=dp(11);
-                content.addView(bubble,bp);
+                boolean user=block.startsWith("YOU");
+                LinearLayout message=row();
+                message.setGravity(Gravity.TOP);
+                if(user){
+                    message.setGravity(Gravity.RIGHT|Gravity.TOP);
+                    LinearLayout bubble=col();
+                    bubble.setPadding(dp(15),dp(11),dp(15),dp(11));
+                    bubble.setBackground(shape(Color.rgb(48,48,48),20,Color.TRANSPARENT));
+                    TextView body=text(block.replaceFirst("^YOU\\s*·\\s*",""),15,FG,false);
+                    body.setLineSpacing(dp(3),1f);
+                    bubble.addView(body);
+                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);
+                    p.width=Math.min(dp(310),getResources().getDisplayMetrics().widthPixels-dp(74));
+                    p.bottomMargin=dp(18);
+                    message.addView(bubble,p);
+                }else{
+                    ImageView avatar=new ImageView(this);
+                    avatar.setImageResource(R.drawable.pyz_launcher);
+                    avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    message.addView(avatar,lp(30,30));
+                    LinearLayout answer=col();
+                    answer.setPadding(dp(11),0,dp(4),dp(17));
+                    String clean=block.replaceFirst("^PYZAGENT\\s*·\\s*(?:LOCAL|SELF-HOSTED)\\s*\\n?","");
+                    TextView body=text(clean,15,FG,false);
+                    body.setLineSpacing(dp(4),1.08f);
+                    answer.addView(body);
+                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
+                    p.leftMargin=dp(8);
+                    message.addView(answer,p);
+                }
+                LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,-2);
+                mp.bottomMargin=dp(8);
+                content.addView(message,mp);
             }
         }
 
         LinearLayout composerDock=col();
-        composerDock.setPadding(dp(2),dp(8),dp(2),dp(8));
-        composerDock.setBackgroundColor(Color.rgb(10,13,18));
+        composerDock.setPadding(0,dp(9),0,dp(3));
         LinearLayout compose=col();
-        compose.setPadding(dp(12),dp(9),dp(10),dp(9));
-        compose.setBackground(shape(Color.rgb(27,33,43),25,Color.rgb(66,77,93)));
-        composer=edit("Nhắn tin cho PyzAgent",3);
+        compose.setPadding(dp(13),dp(9),dp(9),dp(8));
+        compose.setBackground(shape(Color.rgb(48,48,48),26,Color.rgb(72,72,72)));
+        composer=edit("Nhắn tin cho PyzAgent",2);
+        composer.setTextSize(15);
         composer.setBackgroundColor(Color.TRANSPARENT);
-        composer.setPadding(dp(5),dp(5),dp(5),dp(5));
+        composer.setPadding(dp(4),dp(5),dp(4),dp(7));
         compose.addView(composer,lp(-1,-2));
 
         LinearLayout tools=row();
-        TextView attach=text("＋",24,MUTED,true);
+        TextView attach=text("＋",25,Color.rgb(190,190,190),false);
         attach.setGravity(Gravity.CENTER);
         attach.setOnClickListener(v->pickFile());
-        tools.addView(attach,lp(42,42));
-        TextView modeChip=pill(mode+"  ▾",ACCENT);
+        tools.addView(attach,lp(40,40));
+        TextView modeChip=pill(mode+"  ▾",Color.rgb(210,210,210));
+        modeChip.setBackground(shape(Color.rgb(58,58,58),18,Color.TRANSPARENT));
         modeChip.setOnClickListener(v->{
             String[] options={"Ask","Code","Plan"};
             new AlertDialog.Builder(this).setTitle("Chọn chế độ")
@@ -197,9 +232,10 @@ public class MainActivity extends Activity {
         });
         LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,dp(38),1);
         mp.leftMargin=dp(5);tools.addView(modeChip,mp);
-        Button send=button("↑",true);
-        send.setTextSize(20);
-        LinearLayout.LayoutParams sp=lp(44,44);sp.leftMargin=dp(7);
+        TextView send=text("↑",23,Color.rgb(20,20,20),true);
+        send.setGravity(Gravity.CENTER);
+        send.setBackground(shape(Color.rgb(245,245,245),22,Color.TRANSPARENT));
+        LinearLayout.LayoutParams sp=lp(42,42);sp.leftMargin=dp(7);
         tools.addView(send,sp);
         send.setOnClickListener(v->sendToModel());
         compose.addView(tools);
