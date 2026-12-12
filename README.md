@@ -26,6 +26,7 @@ Chi tiết và các cổng phát hành nằm trong:
 ## Trạng thái ứng dụng Android 0.8
 
 - **Chat:** hội thoại với model GGUF được nạp trên thiết bị; có chế độ Ask / Code / Plan và lưu lịch sử.
+- **Chat attachments:** đọc nội dung tệp văn bản/mã nguồn được chọn (tối đa 48 KB đầu vào, 12.000 ký tự đưa vào prompt); loại tệp nhị phân và tệp không hỗ trợ không được gửi vào model.
 - **Agents:** Planner, UI Designer, Developer, Reviewer, Bug Fixer và Build Agent. Pipeline cũ vẫn chạy tuần tự; lõi mới hỗ trợ task graph có dependency, kiểm tra chu trình và chỉ truyền kết quả của task phụ thuộc. Lõi có router và giao diện Models cho phép ánh xạ từng vai trò sang provider/model deployment riêng; các pipeline vẫn chạy tuần tự.
 - **Files:** nhập ZIP dự án, đọc tệp văn bản, xem trước đề xuất thay thế một tệp và xác nhận trước khi lưu; có sao lưu.
 - **Models:** có thể chọn GGUF local hoặc endpoint HTTPS tự quản lý tương thích OpenAI Chat Completions. Client hỗ trợ bearer token và lưu token mã hóa bằng Android Keystore. Repository có gateway Transformers/PyTorch prototype, nhưng chưa có server PYZ được triển khai sẵn.
