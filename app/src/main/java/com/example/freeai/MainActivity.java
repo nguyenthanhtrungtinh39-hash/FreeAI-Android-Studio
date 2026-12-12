@@ -630,8 +630,8 @@ public class MainActivity extends Activity {
     }
     String buildPrompt(String user,String priorHistory){
         String context="Bạn là trợ lý coding trong PyzAgent. Làm rõ yêu cầu, không bịa việc đã thực hiện. Ưu tiên Android Java minSdk 24. Khi đề xuất sửa code, nêu file, patch và cách kiểm thử.\nChế độ: "+mode+"\nDự án: "+prefs.getString("project","Untitled project")+"\n";
-        if(!attachedName.isEmpty())context+="Tệp người dùng đã chọn: "+attachedName+"\\n";
-        if(!attachedText.isEmpty())context+="NỘI DUNG TỆP ĐÍNH KÈM (đã giới hạn kích thước):\\n"+attachedText+"\\n";
+        if(!attachedName.isEmpty())context+="Tệp người dùng đã chọn: "+attachedName+"\n";
+        if(!attachedText.isEmpty())context+="NỘI DUNG TỆP ĐÍNH KÈM (đã giới hạn kích thước):\\n"+attachedText+"\n";
         if("Plan".equals(mode))context+="Lập kế hoạch theo từng bước, kiến trúc, rủi ro và tiêu chí nghiệm thu.\n";
         else if("Code".equals(mode))context+="Hãy đóng vai coding agent: phân tích, nêu file cần thay đổi, cung cấp patch đầy đủ và test.\n";
         if(priorHistory!=null&&!priorHistory.trim().isEmpty()){
