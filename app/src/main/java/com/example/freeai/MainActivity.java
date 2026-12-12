@@ -63,53 +63,62 @@ public class MainActivity extends Activity {
     @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("pyzagent",MODE_PRIVATE);showApp();}
     void showApp(){
         root=col();
-        root.setBackgroundColor(Color.rgb(10,13,18));
-        root.setPadding(dp(12),dp(8),dp(12),dp(6));
+        root.setBackgroundColor(Color.rgb(18,18,18));
+        root.setPadding(dp(14),dp(8),dp(14),dp(8));
 
         topBar=row();
-        topBar.setPadding(dp(5),dp(5),dp(5),dp(10));
-        ImageView mark=new ImageView(this);
-        mark.setImageResource(R.drawable.pyz_launcher);
-        mark.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        topBar.addView(mark,lp(34,34));
+        topBar.setPadding(dp(0),dp(5),dp(0),dp(10));
+        TextView menu=text("☰",23,FG,false);
+        menu.setGravity(Gravity.CENTER);
+        menu.setBackground(shape(Color.rgb(38,38,38),14,Color.TRANSPARENT));
+        topBar.addView(menu,lp(42,42));
+        menu.setOnClickListener(v->showNavigationMenu());
+
         LinearLayout brand=col();
-        brand.addView(text("PyzAgent",16,FG,true));
-        brand.addView(text(!prefs.getString("remote_endpoint","").isEmpty()?"PYZ Self-hosted":"Local GGUF · Offline",10,MUTED,false));
+        brand.setPadding(dp(10),0,0,0);
+        brand.addView(text("PyzAgent",17,FG,true));
+        String providerStatus=!prefs.getString("remote_endpoint","").trim().isEmpty()
+            ?"● API · "+prefs.getString("active_provider_name","Connected")
+            :"○ Chưa kết nối AI";
+        brand.addView(text(providerStatus,10,MUTED,false));
         LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(0,-2,1);
-        bp.leftMargin=dp(10);topBar.addView(brand,bp);
-        TextView menu=pill("⋯",FG);
-        menu.setOnClickListener(v->{activeTab="Models";showApp();});
-        topBar.addView(menu);
+        topBar.addView(brand,bp);
+
+        TextView fresh=text("＋",27,FG,false);
+        fresh.setGravity(Gravity.CENTER);
+        fresh.setBackground(shape(Color.rgb(38,38,38),14,Color.TRANSPARENT));
+        topBar.addView(fresh,lp(42,42));
+        fresh.setOnClickListener(v->{
+            prefs.edit().putString("chat_history","").putString("last_user_request","").apply();
+            activeTab="Chat";showApp();
+        });
         root.addView(topBar);
 
         content=col();
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
+        scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(content);
         root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
 
         buildTab();
-
-        LinearLayout nav=row();
-        nav.setPadding(dp(4),dp(4),dp(4),dp(4));
-        nav.setBackground(shape(Color.rgb(19,24,33),22,Color.rgb(48,57,70)));
-        String[] tabs={"Chat","Agents","Files","Models"};
-        String[] icons={"◉","✦","▤","⚙"};
-        for(int i=0;i<tabs.length;i++){
-            final String tab=tabs[i];
-            LinearLayout item=col();item.setGravity(Gravity.CENTER);
-            TextView icon=text(icons[i],16,activeTab.equals(tab)?ACCENT:MUTED,true);
-            TextView label=text(tab,10,activeTab.equals(tab)?FG:MUTED,true);
-            item.addView(icon);item.addView(label);
-            item.setPadding(dp(4),dp(6),dp(4),dp(6));
-            item.setOnClickListener(v->{activeTab=tab;showApp();});
-            LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
-            nav.addView(item,p);
-        }
-        space(root,5);
-        root.addView(nav);
         setContentView(root);
+    }
+    void showNavigationMenu(){
+        String[] items={"Chat mới","Chat","Agent team","Workspace & Files","Models & API"};
+        new AlertDialog.Builder(this)
+            .setTitle("PyzAgent")
+            .setItems(items,(dialog,which)->{
+                if(which==0){
+                    prefs.edit().putString("chat_history","").putString("last_user_request","").apply();
+                    activeTab="Chat";
+                }else if(which==1)activeTab="Chat";
+                else if(which==2)activeTab="Agents";
+                else if(which==3)activeTab="Files";
+                else activeTab="Models";
+                showApp();
+            }).show();
     }
     void heading(String title,String sub){
         content.addView(text(title,25,FG,true));space(content,5);
@@ -125,71 +134,97 @@ public class MainActivity extends Activity {
         else buildModels();
     }
     void buildChat(){
-        LinearLayout intro=col();
-        intro.setPadding(dp(8),dp(12),dp(8),dp(8));
-        intro.setGravity(Gravity.CENTER_HORIZONTAL);
-        if(prefs.getString("chat_history","").isEmpty()){
+        String history=prefs.getString("chat_history","");
+        if(history.trim().isEmpty()){
+            LinearLayout welcome=col();
+            welcome.setGravity(Gravity.CENTER);
+            welcome.setPadding(dp(12),dp(42),dp(12),dp(20));
             ImageView avatar=new ImageView(this);
             avatar.setImageResource(R.drawable.pyz_launcher);
             avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            intro.addView(avatar,lp(58,58));
-            space(intro,12);
-            intro.addView(text("Ở đây để giúp bạn.",22,FG,true));
-            space(intro,5);
-            intro.addView(text("Hỏi bất cứ điều gì hoặc bắt đầu viết code.",12,MUTED,false));
-        }else{
-            LinearLayout modeRow=row();
-            TextView modeLabel=pill("Chế độ: "+mode+"  ▾",ACCENT);
-            modeLabel.setOnClickListener(v->{
-                String[] options={"Ask","Code","Plan"};
-                new AlertDialog.Builder(this).setTitle("Chọn chế độ")
-                    .setItems(options,(dialog,which)->{mode=options[which];showApp();}).show();
-            });
-            modeRow.addView(modeLabel);
-            intro.addView(modeRow);
-        }
-        content.addView(intro);
+            welcome.addView(avatar,lp(62,62));
+            space(welcome,18);
+            welcome.addView(text("Chào bạn, mình là PyzAgent",23,FG,true));
+            space(welcome,8);
+            TextView subtitle=text("Bạn muốn làm gì hôm nay?",14,MUTED,false);
+            subtitle.setGravity(Gravity.CENTER);
+            welcome.addView(subtitle);
+            space(welcome,24);
 
-        String history=prefs.getString("chat_history","");
-        if(!history.isEmpty()){
-            String[] blocks=history.split("\\n\\n");
+            String[][] prompts={
+                {"✦  Giải thích một chủ đề","Giải thích cho tôi một chủ đề theo cách dễ hiểu."},
+                {"⌘  Viết hoặc sửa code","Giúp tôi viết hoặc sửa code. Hãy hướng dẫn từng bước."},
+                {"▤  Lên kế hoạch","Lập kế hoạch chi tiết cho dự án của tôi."}
+            };
+            for(String[] item:prompts){
+                TextView suggestion=text(item[0],13,FG,true);
+                suggestion.setPadding(dp(15),dp(14),dp(15),dp(14));
+                suggestion.setBackground(shape(Color.rgb(38,38,38),16,Color.rgb(60,60,60)));
+                LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);
+                p.bottomMargin=dp(9);
+                welcome.addView(suggestion,p);
+                suggestion.setOnClickListener(v->{composer.setText(item[1]);composer.setSelection(composer.length());});
+            }
+            content.addView(welcome,new LinearLayout.LayoutParams(-1,0,1));
+        }else{
+            content.setPadding(dp(3),dp(12),dp(3),dp(16));
+            String[] blocks=history.split("\\n\\n(?=(?:YOU\\s*·|PYZAGENT\\s*·|=== PYZAGENT PIPELINE))");
             for(String block:blocks){
                 if(block.trim().isEmpty())continue;
-                boolean user=block.startsWith("YOU")||block.startsWith("YOU  ·");
-                LinearLayout bubble=col();
-                bubble.setPadding(dp(13),dp(10),dp(13),dp(10));
-                bubble.setBackground(shape(user?Color.rgb(35,43,55):Color.rgb(10,13,18),18,
-                    user?Color.rgb(52,64,80):Color.TRANSPARENT));
-                TextView body=text(block.replaceFirst("^(YOU\\s*·\\s*|PYZAGENT\\s*·\\s*LOCAL\\s*)",""),14,FG,false);
-                body.setLineSpacing(dp(3),1f);
-                bubble.addView(body);
-                LinearLayout.LayoutParams bp=new LinearLayout.LayoutParams(
-                    user?dp(300):-1,-2);
-                bp.gravity=user?Gravity.RIGHT:Gravity.LEFT;
-                bp.leftMargin=user?dp(36):dp(2);
-                bp.rightMargin=user?dp(2):dp(28);
-                bp.bottomMargin=dp(11);
-                content.addView(bubble,bp);
+                boolean user=block.startsWith("YOU");
+                LinearLayout message=row();
+                message.setGravity(Gravity.TOP);
+                if(user){
+                    message.setGravity(Gravity.RIGHT|Gravity.TOP);
+                    LinearLayout bubble=col();
+                    bubble.setPadding(dp(15),dp(11),dp(15),dp(11));
+                    bubble.setBackground(shape(Color.rgb(48,48,48),20,Color.TRANSPARENT));
+                    TextView body=text(block.replaceFirst("^YOU\\s*·\\s*",""),15,FG,false);
+                    body.setLineSpacing(dp(3),1f);
+                    bubble.addView(body);
+                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-2,-2);
+                    p.width=Math.min(dp(310),getResources().getDisplayMetrics().widthPixels-dp(74));
+                    p.bottomMargin=dp(18);
+                    message.addView(bubble,p);
+                }else{
+                    ImageView avatar=new ImageView(this);
+                    avatar.setImageResource(R.drawable.pyz_launcher);
+                    avatar.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    message.addView(avatar,lp(30,30));
+                    LinearLayout answer=col();
+                    answer.setPadding(dp(11),0,dp(4),dp(17));
+                    String clean=block.replaceFirst("^PYZAGENT\\s*·\\s*(?:LOCAL|SELF-HOSTED)\\s*\\n?","");
+                    TextView body=text(clean,15,FG,false);
+                    body.setLineSpacing(dp(4),1.08f);
+                    answer.addView(body);
+                    LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);
+                    p.leftMargin=dp(8);
+                    message.addView(answer,p);
+                }
+                LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(-1,-2);
+                mp.bottomMargin=dp(8);
+                content.addView(message,mp);
             }
         }
 
         LinearLayout composerDock=col();
-        composerDock.setPadding(dp(2),dp(8),dp(2),dp(8));
-        composerDock.setBackgroundColor(Color.rgb(10,13,18));
+        composerDock.setPadding(0,dp(9),0,dp(3));
         LinearLayout compose=col();
-        compose.setPadding(dp(12),dp(9),dp(10),dp(9));
-        compose.setBackground(shape(Color.rgb(27,33,43),25,Color.rgb(66,77,93)));
-        composer=edit("Nhắn tin cho PyzAgent",3);
+        compose.setPadding(dp(13),dp(9),dp(9),dp(8));
+        compose.setBackground(shape(Color.rgb(48,48,48),26,Color.rgb(72,72,72)));
+        composer=edit("Nhắn tin cho PyzAgent",2);
+        composer.setTextSize(15);
         composer.setBackgroundColor(Color.TRANSPARENT);
-        composer.setPadding(dp(5),dp(5),dp(5),dp(5));
+        composer.setPadding(dp(4),dp(5),dp(4),dp(7));
         compose.addView(composer,lp(-1,-2));
 
         LinearLayout tools=row();
-        TextView attach=text("＋",24,MUTED,true);
+        TextView attach=text("＋",25,Color.rgb(190,190,190),false);
         attach.setGravity(Gravity.CENTER);
         attach.setOnClickListener(v->pickFile());
-        tools.addView(attach,lp(42,42));
-        TextView modeChip=pill(mode+"  ▾",ACCENT);
+        tools.addView(attach,lp(40,40));
+        TextView modeChip=pill(mode+"  ▾",Color.rgb(210,210,210));
+        modeChip.setBackground(shape(Color.rgb(58,58,58),18,Color.TRANSPARENT));
         modeChip.setOnClickListener(v->{
             String[] options={"Ask","Code","Plan"};
             new AlertDialog.Builder(this).setTitle("Chọn chế độ")
@@ -197,9 +232,10 @@ public class MainActivity extends Activity {
         });
         LinearLayout.LayoutParams mp=new LinearLayout.LayoutParams(0,dp(38),1);
         mp.leftMargin=dp(5);tools.addView(modeChip,mp);
-        Button send=button("↑",true);
-        send.setTextSize(20);
-        LinearLayout.LayoutParams sp=lp(44,44);sp.leftMargin=dp(7);
+        TextView send=text("↑",23,Color.rgb(20,20,20),true);
+        send.setGravity(Gravity.CENTER);
+        send.setBackground(shape(Color.rgb(245,245,245),22,Color.TRANSPARENT));
+        LinearLayout.LayoutParams sp=lp(42,42);sp.leftMargin=dp(7);
         tools.addView(send,sp);
         send.setOnClickListener(v->sendToModel());
         compose.addView(tools);
@@ -223,7 +259,7 @@ public class MainActivity extends Activity {
     }
 
     void runEvolutionReview(){
-        if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model GGUF trước");return;}
+        if(prefs.getString("remote_endpoint","").trim().isEmpty()&&!LocalLlmBridge.isLoaded()){toast("Chọn Google Gemini trong Models hoặc nạp GGUF offline.");return;}
         toast("Pyz Evolution đang rà soát workspace…");
         aiExecutor.execute(()->{
             try{
@@ -236,7 +272,7 @@ public class MainActivity extends Activity {
                 for(int i=0;i<limit;i++)inventory.append("- ").append(paths.get(i)).append("\n");
                 if(paths.isEmpty())inventory.append("(Workspace chưa có tệp; chỉ có thể đánh giá kiến trúc ứng dụng hiện tại ở mức khái quát.)");
                 String system="Bạn là Pyz Evolution Architect. Đánh giá trung thực, không tuyên bố đã sửa hoặc kiểm thử thứ chưa thực hiện. Tạo báo cáo tiếng Việt gồm: điểm mạnh, rủi ro, 5 cải tiến ưu tiên, đề xuất phiên bản kế tiếp, file dự kiến thay đổi, test bắt buộc, tiêu chí rollback. Ưu tiên offline, Android, bảo mật và không API key. Không đề xuất tự phát hành hoặc tự ghi đè mã nguồn.";
-                String report=LocalLlmBridge.generateWithSystemPrompt(system,
+                String report=generateWithConfiguredBackend(system,
                     "Hãy đánh giá phiên bản PyzAgent hiện tại và đề xuất một vòng nâng cấp an toàn.\n"+inventory.toString());
                 runOnUiThread(()->{
                     TextView body=text(report,13,FG,false);body.setPadding(dp(12),dp(10),dp(12),dp(10));body.setLineSpacing(dp(3),1f);
@@ -281,7 +317,7 @@ public class MainActivity extends Activity {
         boolean hasLocalFallback=defaultEndpoint.isEmpty()
             && roleOverrides.size()<AgentRole.values().length;
         if(hasLocalFallback&&!LocalLlmBridge.isLoaded()){
-            toast("Nạp GGUF hoặc cấu hình server mặc định cho các vai trò chưa có server riêng");return;
+            toast("Hãy kết nối Free AI API trong Models trước khi chạy Agent Pipeline; GGUF chỉ là tùy chọn offline.");return;
         }
         String brief=prefs.getString("last_user_request","");
         if(brief.trim().isEmpty()){toast("Hãy gửi yêu cầu đầu tiên trong Chat");return;}
@@ -374,7 +410,7 @@ public class MainActivity extends Activity {
         }catch(Exception e){toast("Không mở được tệp: "+e.getMessage());}
     }
     void showAiEditDialog(String path,String source){
-        if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model local trong Models trước");return;}
+        if(prefs.getString("remote_endpoint","").trim().isEmpty()&&!LocalLlmBridge.isLoaded()){toast("Hãy kết nối Free AI API trong Models trước; GGUF chỉ là tùy chọn offline.");return;}
         if(source.length()>24000){toast("Tệp quá dài cho một lần sửa. Hãy chọn tệp nhỏ hơn.");return;}
         EditText request=edit("Mô tả thay đổi muốn AI thực hiện",4);
         new AlertDialog.Builder(this).setTitle("Yêu cầu AI sửa: "+path).setMessage("AI sẽ tạo bản đề xuất. Tệp gốc không bị thay đổi cho đến khi bạn xác nhận lưu.")
@@ -387,7 +423,7 @@ public class MainActivity extends Activity {
                     try{
                         String system="Bạn là kỹ sư phần mềm. Trả về TOÀN BỘ nội dung tệp đã sửa, không dùng markdown fence, không giải thích bên ngoài. Giữ nguyên các phần không liên quan. Nếu thiếu thông tin, không tự bịa API.";
                         String prompt="Đường dẫn: "+path+"\nYÊU CẦU SỬA:\n"+instruction+"\n\nNỘI DUNG TỆP HIỆN TẠI:\n"+source;
-                        String proposal=stripCodeFence(LocalLlmBridge.generateWithSystemPrompt(system,prompt));
+                        String proposal=stripCodeFence(generateWithConfiguredBackend(system,prompt));
                         runOnUiThread(()->showPatchPreview(path,source,proposal));
                     }catch(Throwable e){runOnUiThread(()->toast("AI sửa tệp lỗi: "+e.getMessage()));}
                 });
@@ -503,7 +539,35 @@ public class MainActivity extends Activity {
     }
 
     void buildModels(){
-        heading("Model & Runtime","Chọn GGUF offline hoặc máy chủ PYZ tự quản lý.");
+        heading("AI Providers & Runtime","Mặc định dùng Free AI API. GGUF chỉ là tùy chọn chạy offline.");
+        LinearLayout gemini=panel();
+        gemini.addView(text("GOOGLE GEMINI · MẶC ĐỊNH",15,FG,true));space(gemini,6);
+        gemini.addView(text("Dùng đúng Gemini generateContent API. API key được lưu mã hóa bằng Android Keystore; không nhúng vào mã nguồn hoặc APK.",11,MUTED,false));space(gemini,8);
+        EditText geminiKey=edit("Dán API key mới từ Google AI Studio",1);
+        geminiKey.setSingleLine(true);
+        geminiKey.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        gemini.addView(geminiKey);space(gemini,7);
+        String currentEndpoint=prefs.getString("remote_endpoint","");
+        gemini.addView(text(currentEndpoint.contains("generativelanguage.googleapis.com")
+            ?"Gemini đang được chọn làm backend mặc định."
+            :"Gemini chưa được chọn làm backend mặc định.",11,MUTED,false));space(gemini,8);
+        Button useGemini=button("Lưu key và dùng Gemini mặc định",true);
+        useGemini.setOnClickListener(v->{
+            String key=geminiKey.getText().toString().trim();
+            if(key.isEmpty()){toast("Nhập API key Gemini mới trước khi lưu");return;}
+            try{
+                SecureTokenStore.save(this,key);
+                prefs.edit()
+                    .putString("remote_endpoint","https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent")
+                    .putString("remote_model","gemini-flash-latest")
+                    .putString("active_provider_name","Google Gemini").apply();
+                toast("Đã chọn Gemini làm AI mặc định");
+                showApp();
+            }catch(Exception error){toast("Không lưu được API key: "+error.getMessage());}
+        });
+        gemini.addView(useGemini);
+        content.addView(gemini);space(content,12);
+
         LinearLayout hub=panel();
         hub.addView(text("FREE AI API HUB",15,FG,true));space(hub,6);
         hub.addView(text("Danh mục 83 nhà cung cấp có API tương thích OpenAI, trích xuất từ awesome-free-ai-apis. Bạn tự đăng ký và nhập API key của chính mình; token được mã hóa bằng Android Keystore.",11,MUTED,false));space(hub,9);
@@ -721,6 +785,20 @@ public class MainActivity extends Activity {
             catch(Throwable e){runOnUiThread(()->toast("Nạp model thất bại: "+e.getMessage()));}
         });
     }
+    /** Uses the configured remote API first; local GGUF is only an explicit offline fallback. */
+    String generateWithConfiguredBackend(String systemPrompt,String userPrompt) throws Exception {
+        String endpoint=prefs.getString("remote_endpoint","").trim();
+        if(!endpoint.isEmpty()){
+            String token=SecureTokenStore.read(this);
+            String model=prefs.getString("remote_model","pyz");
+            ModelProvider provider=ModelProviderFactory.create(endpoint,model,token);
+            return provider.generate(systemPrompt,
+                Collections.singletonList(new ChatTurn(ChatTurn.Role.USER,userPrompt)),null);
+        }
+        if(LocalLlmBridge.isLoaded())return LocalLlmBridge.generateWithSystemPrompt(systemPrompt,userPrompt);
+        throw new IllegalStateException("Chưa kết nối Free AI API. Mở Models → Free AI API Hub để cấu hình.");
+    }
+
     String buildPrompt(String user,String priorHistory){
         String context="Bạn là trợ lý coding trong PyzAgent. Làm rõ yêu cầu, không bịa việc đã thực hiện. Ưu tiên Android Java minSdk 24. Khi đề xuất sửa code, nêu file, patch và cách kiểm thử.\nChế độ: "+mode+"\nDự án: "+prefs.getString("project","Untitled project")+"\n";
         if(!attachedName.isEmpty())context+="Tệp người dùng đã chọn: "+attachedName+"\n";
@@ -745,8 +823,9 @@ public class MainActivity extends Activity {
         }catch(Exception error){toast("Không đọc được token máy chủ: "+error.getMessage());return;}
         if(endpoint.isEmpty()){
             String path=prefs.getString("local_model_path","");
-            if(path.isEmpty()||!new File(path).isFile()){toast("Hãy nhập GGUF hoặc cấu hình server trong Models");return;}
-            if(!LocalLlmBridge.isLoaded()){toast("Hãy nạp model GGUF trong Models trước");return;}
+            if(path.isEmpty()||!new File(path).isFile()||!LocalLlmBridge.isLoaded()){
+                toast("Chưa cấu hình AI. Mở Models và lưu API key Google Gemini mới, hoặc nạp GGUF offline.");return;
+            }
         }
         String history=prefs.getString("chat_history","");
         String priorHistory=history;
