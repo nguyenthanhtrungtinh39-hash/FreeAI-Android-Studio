@@ -1,0 +1,38 @@
+name: Build PyzTech Heretic APK
+
+on:
+  push:
+    branches: [pyztech-heretic]
+    paths:
+      - 'PyzTech-Heretic/**'
+      - '.github/workflows/pyztech-heretic.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+      - name: Build debug APK
+        working-directory: PyzTech-Heretic
+        run: gradle assembleDebug --no-daemon
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PyzTech-Heretic-debug-apk
+          path: PyzTech-Heretic/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
